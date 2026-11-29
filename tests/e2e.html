@@ -16,6 +16,7 @@
 
   <div class="layout">
     <nav id="sidebar" class="sidebar" aria-label="Điều hướng"></nav>
+    <div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div>
     <main id="view" class="view" tabindex="-1"></main>
   </div>
 
@@ -28,6 +29,7 @@
   <script src="../js/reading.js"></script>
   <script src="../js/videos.js"></script>
   <script src="../js/ai.js"></script>
+  <script>localStorage.clear();</script>
   <script src="../js/app.js"></script>
 <pre id="rep" style="font:12px monospace"></pre>
 <script>
@@ -37,26 +39,47 @@ function go(h){ location.hash = h; window.dispatchEvent(new Event('hashchange'))
 function typeCmd(c){ var i = document.querySelector('.term-line input'); i.value = c; i.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', bubbles:true})); }
 var fails = 0; function T(n, ok){ if(!ok){ fails++; L('FAIL ' + n); } else L('ok   ' + n); }
 try {
-  localStorage.clear();
   ['#/', '#/mindset', '#/search', '#/cheatsheet', '#/resources', '#/own', '#/practice', '#/nope'].forEach(function(h){
     go(h); T('route ' + h + ' renders', document.getElementById('view').innerText.length > 10);
   });
-  // global search
+  // global search (exact + accent-insensitive + deep link to playbook)
   go('#/search');
   var gs = document.getElementById('gSearchInp'); gs.value = 'nginx'; gs.dispatchEvent(new Event('input'));
   T('global search finds nginx across sections', document.getElementById('gSearchOut').innerText.indexOf('nginx') >= 0);
+  gs.value = 'quyen'; gs.dispatchEvent(new Event('input'));
+  T('global search accent-insensitive matches quyen', document.getElementById('gSearchOut').innerText.indexOf('chmod') >= 0);
+  gs.value = 'overthewire'; gs.dispatchEvent(new Event('input'));
+  T('global search includes external resources', document.getElementById('gSearchOut').innerText.indexOf('Bandit') >= 0);
 
-  // lessons
+  // lessons (3 tabs, split-lab, sandbox isolation, quiz + reset)
   LESSONS.forEach(function(l){
     go('#/lesson/' + l.id);
     var v = document.getElementById('view');
-    T('lesson ' + l.id + ' h1+quiz (8 questions)', v.querySelector('h1') && l.quiz.length >= 8 && v.querySelectorAll('.qitem').length === l.quiz.length);
+    T('lesson ' + l.id + ' h1+3tabs+quiz (8 questions)', v.querySelector('h1') && v.querySelectorAll('.lesson-tab-btn').length === 3 && l.quiz.length >= 8 && v.querySelectorAll('.qitem').length === l.quiz.length);
+    v.querySelector('[data-tab="lab"]').click();
+    var mt = v.querySelectorAll('.mini-term');
+    T('lesson ' + l.id + ' lab split-screen + steps', !document.getElementById('panelLab').hidden && v.querySelectorAll('.lab-steps li').length === l.lab.steps.length);
+    if (mt.length) { typeCmd('pwd'); T('lesson ' + l.id + ' mini-terminal responds', v.querySelector('.term-body').innerText.indexOf('/home/hocvien') >= 0); }
+    if (l.id === 'phan-quyen') {
+      typeCmd('cd ho-so');
+      T('lesson phan-quyen sandbox locks ho-so', v.querySelector('.term-body').innerText.indexOf('Permission denied') >= 0);
+      typeCmd('chmod 700 ho-so && cd ho-so');
+      T('lesson phan-quyen lab step marks ok', v.querySelectorAll('.lab-steps li.ok').length >= 3);
+    }
+    if (l.id === 'van-hanh') {
+      typeCmd('systemctl is-active nginx');
+      T('lesson van-hanh sandbox starts nginx inactive', v.querySelector('.term-body').innerText.indexOf('inactive') >= 0);
+      typeCmd('sudo systemctl start nginx');
+      T('lesson van-hanh sudo start nginx marks ok', v.querySelector('.lab-steps li.ok') !== null);
+    }
+    v.querySelector('[data-tab="quiz"]').click();
     l.quiz.forEach(function(q, qi){ var r = v.querySelector('input[name=q'+qi+'][value="'+q.a+'"]'); r.checked = true; });
     document.getElementById('gradeBtn').click();
     T('lesson ' + l.id + ' quiz all-correct', progressScore(l) === l.quiz.length);
-    var mt = v.querySelectorAll('.mini-term');
-    if (mt.length) { typeCmd('pwd'); T('lesson ' + l.id + ' mini-terminal responds', v.querySelector('.term-body').innerText.indexOf('/home/hocvien') >= 0); }
   });
+  // quiz reset test on last lesson
+  document.getElementById('resetQuizBtn').click();
+  T('quiz reset clears selections', !document.querySelector('#panelQuiz input[type=radio]:checked') && document.getElementById('score').innerText === '');
   function progressScore(l){ return JSON.parse(localStorage.getItem('lh_progress')).quiz[l.id]; }
   T('all lessons auto-marked done', LESSONS.every(function(l){ return JSON.parse(localStorage.getItem('lh_progress')).lessons[l.id]; }));
   // challenges (all 7)
@@ -79,9 +102,14 @@ try {
     document.getElementById('hintBtn').click(); T('challenge ' + c.id + ' hint shows', document.querySelectorAll('.hint-box').length >= 1);
   });
   go('#/practice/loc-log'); typeCmd('echo wrong > dem.txt'); T('wrong answer not accepted', !document.querySelector('#result .success'));
-  // cheatsheet search
+  // cheatsheet search + sim filter
   go('#/cheatsheet'); var q = document.getElementById('q'); q.value = 'pgrep'; q.dispatchEvent(new Event('input'));
   T('cheatsheet search pgrep', document.querySelectorAll('#list .cmd-card').length >= 1);
+  q.value = 'quyen'; q.dispatchEvent(new Event('input'));
+  T('cheatsheet accent-insensitive search', document.querySelectorAll('#list .cmd-card').length >= 1);
+  q.value = ''; q.dispatchEvent(new Event('input'));
+  document.querySelector('#chips [data-g="✓ Gõ thử được"]').click();
+  T('cheatsheet sim filter works', document.querySelectorAll('#list .cmd-card').length >= 30 && document.querySelectorAll('#list .sim-badge.real').length === 0);
   // videos
   go('#/videos'); T('videos page cards = ' + VIDEOS.length, document.querySelectorAll('#view .vid').length === VIDEOS.length);
   T('videos have thumbnail + link', Array.prototype.every.call(document.querySelectorAll('#view .vid'), function(a){ return /youtube\.com\/watch\?v=[\w-]{11}/.test(a.href) && a.querySelector('img'); }));
@@ -95,9 +123,13 @@ try {
   });
   go('#/reading/chao'); document.querySelector('input[name=rq][value="0"]').checked = true; document.getElementById('rqBtn').click(); T('reading wrong answer flagged', document.getElementById('rq').classList.contains('wrong'));
   go('#/problems'); T('problems page ' + PLAYBOOK.length + ' items', document.querySelectorAll('#view details').length === PLAYBOOK.length);
+  go('#/problems/o-dia-day'); T('problems deep-link opens target', document.getElementById('prob-o-dia-day').open === true);
   go('#/final'); document.querySelectorAll('#fl li').forEach(function(li){ li.click(); });
   T('final checklist all ticked', /Chúc mừng/.test(document.getElementById('fm').innerText));
   T('progress backup box exists', !!document.getElementById('progBox'));
+  document.getElementById('progBox').closest('details').open = true;
+  document.getElementById('progBox').value = 'bad-json'; document.getElementById('progLoadBtn').click();
+  T('progress invalid JSON rejected', /không đúng/.test(document.getElementById('progMsg').innerText));
   go('#/publish'); var pv = document.getElementById('view').innerText;
   T('publish page has GitHub + billing sections', /GitHub Pages/.test(pv) && /Set up billing/.test(pv) && /API key/.test(pv));
   T('publish page shows video cards', document.querySelectorAll('#view .vid').length >= 4);
@@ -108,13 +140,127 @@ try {
   document.getElementById('aiFab').click(); T('AI panel opens', !document.getElementById('aiPanel').hidden && document.querySelectorAll('.msg').length >= 1);
   T('AI no-key prompt shown', document.getElementById('aiSet') && !document.getElementById('aiSet').hidden);
   T('AI default model is gemini-3.8-flash', document.getElementById('mInp').value === 'gemini-3.8-flash');
+  var optVals = Array.prototype.map.call(document.querySelectorAll('#mList option'), function(o){ return o.value; });
+  T('AI datalist uses active Flash models (no 2.0)', optVals.indexOf('gemini-2.0-flash') < 0 && optVals.indexOf('gemini-3.8-flash') >= 0 && optVals.indexOf('gemini-3.6-flash') >= 0 && optVals.indexOf('gemini-3.5-flash-lite') >= 0 && optVals.indexOf('gemini-flash-latest') >= 0);
+  AI.setModel('gemini-2.0-flash');
+  var mig1 = AI.getModel() === 'gemini-3.8-flash';
+  AI.setModel('gemini-2.0-flash-001');
+  var mig2 = AI.getModel() === 'gemini-3.8-flash';
+  localStorage.setItem('lh_gemini_model', 'models/gemini-2.0-flash');
+  var mig3 = AI.getModel() === 'gemini-3.8-flash';
+  T('AI.getModel migrates retired 2.0 models', mig1 && mig2 && mig3);
+  localStorage.removeItem('lh_gemini_model');
+  document.getElementById('aiReset').click();
+  T('AI reset chat clears messages', document.querySelectorAll('.ai-msgs .msg').length === 1);
+  var mdOut = AI.md('### Tieu de\n- muc 1 <script>alert(1)<\/script>\n**dam** `ls`\n```bash\npwd\n```');
+  T('AI.md escapes HTML and formats markdown', mdOut.indexOf('&lt;script&gt;') >= 0 && mdOut.indexOf('<b>Tieu de</b>') >= 0 && mdOut.indexOf('• muc 1') >= 0 && mdOut.indexOf('<code>ls</code>') >= 0 && mdOut.indexOf('<pre><code>pwd\n</code></pre>') >= 0);
   // theme
   document.getElementById('themeBtn').click(); T('theme toggles', !!document.documentElement.getAttribute('data-theme'));
-  // copy buttons
+  // copy buttons & lesson fixes
   go('#/lesson/gioi-thieu'); T('copy buttons added', document.querySelectorAll('pre .copy-btn').length > 0);
+  T('lesson 1 renders C:\\ and D:\\ backslashes', document.getElementById('panelTheory').innerText.indexOf('C:\\') >= 0 && document.getElementById('panelTheory').innerText.indexOf('D:\\') >= 0);
+  go('#/lesson/tap-tin'); T('lesson 4 headings sequential (4. Duong ong)', document.getElementById('panelTheory').innerText.indexOf('4. Đường ống') >= 0);
+  go('#/lesson/mang-ssh'); T('lesson 6 headings sequential (3. SSH)', document.getElementById('panelTheory').innerText.indexOf('3. SSH') >= 0);
+  // mobile drawer & / shortcut
+  document.getElementById('menuBtn').click();
+  T('menuBtn toggles aria-expanded and closes AI panel', document.getElementById('menuBtn').getAttribute('aria-expanded') === 'true' && !document.getElementById('sidebarBackdrop').hidden && document.getElementById('aiPanel').hidden);
+  document.getElementById('aiFab').click();
+  T('aiFab closes open mobile sidebar', !document.getElementById('aiPanel').hidden && document.getElementById('menuBtn').getAttribute('aria-expanded') === 'false');
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  T('Escape closes drawer and AI panel', document.getElementById('menuBtn').getAttribute('aria-expanded') === 'false' && document.getElementById('aiPanel').hidden);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }));
+  window.dispatchEvent(new Event('hashchange'));
+  T('/ shortcut navigates to search and focuses input', location.hash === '#/search' && document.activeElement === document.getElementById('gSearchInp'));
   T('progress=100%', /100%/.test(document.getElementById('sidebar').innerText));
 } catch (e) { L('EXCEPTION ' + e.stack); fails++; }
-L(fails ? fails + ' FAILED' : 'ALL PASSED');
+
+function testViewportOverflow(vw, vh) {
+  return new Promise(function(resolve) {
+    var ifr = document.createElement('iframe');
+    ifr.style.cssText = 'width:' + vw + 'px;height:' + vh + 'px;border:0;position:fixed;left:-9999px;top:0';
+    document.body.appendChild(ifr);
+    var base = location.href.split('#')[0].replace(/[^\/]+$/, '../');
+    ifr.onload = function() {
+      try {
+        var w = ifr.contentWindow, d = ifr.contentDocument;
+        var routes = ['#/', '#/mindset', '#/search', '#/cheatsheet', '#/resources', '#/own', '#/practice', '#/reading', '#/problems', '#/final', '#/videos', '#/publish'];
+        w.LESSONS.forEach(function(l){ routes.push('#/lesson/' + l.id); });
+        w.CHALLENGES.forEach(function(c){ routes.push('#/practice/' + c.id); });
+        w.READING.forEach(function(r){ routes.push('#/reading/' + r.id); });
+        var overflows = [];
+        ['light', 'dark'].forEach(function(theme) {
+          d.documentElement.setAttribute('data-theme', theme);
+          routes.forEach(function(rt) {
+            w.location.hash = rt;
+            w.dispatchEvent(new w.Event('hashchange'));
+            d.querySelectorAll('details').forEach(function(dt){ dt.open = true; });
+            var rvBtn = d.getElementById('rvBtn');
+            if (rvBtn && !rvBtn.hidden) rvBtn.click();
+            if (d.documentElement.scrollWidth > d.documentElement.clientWidth) {
+              overflows.push(theme + ' ' + rt + ' (' + d.documentElement.scrollWidth + '>' + d.documentElement.clientWidth + ')');
+            }
+            if (rt.indexOf('#/lesson/') === 0) {
+              ['lab', 'quiz'].forEach(function(tab) {
+                var btn = d.querySelector('[data-tab="' + tab + '"]');
+                if (btn) btn.click();
+                if (d.documentElement.scrollWidth > d.documentElement.clientWidth) {
+                  overflows.push(theme + ' ' + rt + '[' + tab + '] (' + d.documentElement.scrollWidth + '>' + d.documentElement.clientWidth + ')');
+                }
+              });
+            }
+          });
+          if (vw <= 860) {
+            var mb = d.getElementById('menuBtn');
+            if (mb) {
+              mb.click();
+              if (d.documentElement.scrollWidth > d.documentElement.clientWidth) {
+                overflows.push(theme + ' sidebarOpen (' + d.documentElement.scrollWidth + '>' + d.documentElement.clientWidth + ')');
+              }
+              mb.click();
+            }
+          }
+          var fab = d.getElementById('aiFab');
+          if (fab) {
+            fab.click();
+            if (d.documentElement.scrollWidth > d.documentElement.clientWidth) {
+              overflows.push(theme + ' aiPanel (' + d.documentElement.scrollWidth + '>' + d.documentElement.clientWidth + ')');
+            }
+            var cl = d.getElementById('aiClose');
+            if (cl) cl.click();
+          }
+        });
+        T('no horizontal overflow at ' + vw + 'x' + vh + ' (light & dark, all routes)', overflows.length === 0);
+        if (overflows.length) L('  overflows: ' + overflows.join('; '));
+      } catch (ex) {
+        L('EXCEPTION viewport ' + vw + ': ' + ex.stack);
+        fails++;
+      } finally {
+        ifr.remove();
+        resolve();
+      }
+    };
+    ifr.srcdoc = '<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="' + base + '"><link rel="stylesheet" href="css/style.css"></head><body>' +
+      '<header class="topbar"><button id="menuBtn" class="icon-btn">&#9776;</button><a class="brand" href="#/"><span class="logo">&gt;_</span> Linux Khởi Đầu</a><div class="spacer"></div><button id="themeBtn" class="icon-btn">&#127763;</button></header>' +
+      '<div class="layout"><nav id="sidebar" class="sidebar"></nav><div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div><main id="view" class="view" tabindex="-1"></main></div>' +
+      '<button id="aiFab" class="ai-fab">AI</button><aside id="aiPanel" class="ai-panel" hidden></aside>' +
+      '<script src="js/shell.js"><\/script><script src="js/data.js"><\/script><script src="js/lessons.js"><\/script><script src="js/reading.js"><\/script><script src="js/videos.js"><\/script><script src="js/ai.js"><\/script><script src="js/app.js"><\/script>' +
+      '</body></html>';
+  });
+}
+
+AI.discoverModels().then(function(dm) {
+  T('AI.discoverModels fallback excludes retired 2.0 models', dm.models.indexOf('gemini-2.0-flash') < 0 && dm.models.indexOf('gemini-3.8-flash') >= 0);
+  return testViewportOverflow(320, 568);
+}).then(function() {
+  return testViewportOverflow(375, 812);
+}).then(function() {
+  return testViewportOverflow(1280, 900);
+}).then(function() {
+  L(fails ? fails + ' FAILED' : 'ALL PASSED');
+}).catch(function(e) {
+  L('EXCEPTION ' + e.stack); fails++;
+  L(fails + ' FAILED');
+});
 </script>
 </body>
 </html>

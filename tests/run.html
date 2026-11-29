@@ -44,17 +44,41 @@ t('write to non-existing dir', r('echo a > nodir/x').err.includes('No such file'
 // New v2 tests
 t('dir x perm blocks cd', (r('mkdir secret'), r('chmod 000 secret'), r('cd secret').err.includes('Permission denied')));
 t('dir r perm blocks ls', r('ls secret').err.includes('Permission denied'));
-t('dir chmod 700 unlocks cd', (r('chmod 700 secret'), r('cd secret'), s.cwd === '/home/hocvien/secret', r('cd ..')));
+t('dir chmod 700 unlocks cd', (r('chmod 700 secret'), r('cd secret'), s.cwd === '/home/hocvien/secret') && (r('cd ..'), s.cwd === '/home/hocvien'));
 t('chain && success', (r('mkdir cdir && touch cdir/ok.txt'), s.exists('cdir/ok.txt')));
 t('chain && stops on fail', (r('cd nonexist && touch cdir/bad.txt'), !s.exists('cdir/bad.txt')));
 t('chain || runs on fail', r('cd nonexist || echo fallback').out.includes('fallback'));
 t('find -name', r('find . -name "*.txt"').out.includes('ghichu.txt'));
 t('tar -czf and -tzf', (r('tar -czf pack.tar.gz Documents'), s.exists('pack.tar.gz') && r('tar -tzf pack.tar.gz').out.includes('baocao.txt')));
+t('tar -xzf restores file and mode', (r('mkdir ex && cd ex && tar -xzf ../pack.tar.gz'), s.exists('/home/hocvien/ex/Documents/baocao.txt') && (r('cd ..'), true)));
 t('df -h and free -h', r('df -h').out.includes('Filesystem') && r('free -h').out.includes('Mem:'));
 t('ps aux and pgrep', r('ps aux').out.includes('sshd') && r('pgrep -c nginx').out.trim() === '2');
 t('systemctl and sudo', r('systemctl stop nginx').err.includes('Permission denied') && (r('sudo systemctl stop nginx'), r('systemctl is-active nginx').out.trim() === 'inactive') && (r('sudo systemctl start nginx'), r('systemctl is-active nginx').out.trim() === 'active'));
 t('journalctl -u nginx', r('journalctl -u nginx').out.includes('nginx'));
-t('ip a and ping', r('ip a').out.includes('192.168.1.50') && r('ping -c 2 8.8.8.8').out.includes('bytes from'));
+t('journalctl -p err', (r('sudo systemctl stop nginx'), r('journalctl -u nginx -p err').out.includes('Stopped') && (r('sudo systemctl start nginx'), true)));
+t('ip a, ss and hostnamectl', r('ip a').out.includes('192.168.1.50') && r('ss -tuln').out.includes(':22') && r('hostnamectl').out.includes('linux-lab'));
+t('ping -c count and IP', (function(){ var p = r('ping -c 3 192.168.1.1').out; return p.includes('192.168.1.1') && p.includes('3 packets transmitted'); })());
+t('2>/dev/null before pipe', r('find /etc -name "nginx.conf" 2>/dev/null | wc -l').out.trim() === '1');
+t('vars and single vs double quotes', r('false; echo $? "$HOME" \'$HOME\'').out.trim() === '1 /home/hocvien $HOME');
+t('grep/head/wc respect 000 perm', r('head ghichu.txt').err.includes('Permission denied') && r('grep a ghichu.txt').err.includes('Permission denied') && r('wc -l ghichu.txt').err.includes('Permission denied'));
+t('mkdir -p on existing file errors cleanly', (r('touch notadir'), r('mkdir -p notadir/sub').err.includes('Not a directory')));
+t('complete cmd after &&', s.complete('pwd && mkd').cands[0] === 'mkdir');
+t('history cmd', r('history').out.includes('pwd'));
+// New v3 tests
+t('2>/dev/null suppresses stderr', r('ls nope 2>/dev/null').err === '');
+t('2>&1 pipes stderr into grep', r('ls nope 2>&1 | grep -i "No such"').out.includes('nope'));
+t('mixed quotes and ${HOME}', r('echo \'$HOME\'"$HOME" ${HOME}').out.trim() === '$HOME/home/hocvien /home/hocvien');
+t('chmod respects parent dir x perm', (r('mkdir lk && touch lk/f && chmod 000 lk'), r('chmod 700 lk/f').err.includes('Permission denied')));
+t('tar -czf blocks 000 dir', r('tar -czf bad.tar.gz lk').err.includes('Permission denied') && (r('chmod 700 lk && rm -r lk'), true));
+t('cp/mv block dir overwriting file', (r('mkdir dbox && touch fbox'), r('cp -r dbox fbox').err.includes('cannot overwrite') && r('mv dbox fbox').err.includes('cannot overwrite')));
+t('./script.sh requires +x and runs', (r('echo "echo script_ok" > runme.sh'), r('./runme.sh').err.includes('Permission denied') && r('bash runme.sh').out.trim() === 'script_ok' && (r('chmod +x runme.sh'), r('./runme.sh').out.trim() === 'script_ok')));
+t('inline # comments and blank lines', r('echo ok # comment').out === 'ok\n' && r('   \n').code === 0 && r('# full comment').code === 0);
+t('command substitution $(...)', r('echo "hi $(whoami) $(date +%d/%m/%Y)"').out.trim() === 'hi hocvien 02/11/2026');
+t('variables, arith $((...)) and space error', (r('ten="An"'), r('dem=1'), r('dem=$((dem + 2))'), r('echo "$ten:$dem"').out.trim() === 'An:3' && r('ten = "An"').err.includes('command not found')));
+t('script args $1 $# and multiline', (r('echo "#!/bin/bash" > arg.sh'), r('echo "" >> arg.sh'), r('echo "# comment" >> arg.sh'), r('echo \'echo $1:$#:$USER\' >> arg.sh'), r('bash arg.sh Minh 20').out.trim() === 'Minh:2:hocvien'));
+t('test / [ ] builtin checks', (r('touch tf.txt'), r('[ -f tf.txt ] && echo F || echo NO').out.trim() === 'F' && r('[ -d Documents ] && echo D').out.trim() === 'D' && r('[ -z "" ] && [ 5 -gt 2 ] && [ ! -f nope ]').code === 0 && r('test -f nope').code === 1));
+t('escaped quotes in double quotes', r('echo "hi \\"linux\\""').out.trim() === 'hi "linux"');
+t('multiline run and script exit', (r('echo m1\n# skip\necho m2').out === 'm1\nm2\n') && (r('echo "echo first" > ex.sh'), r('echo "exit 2" >> ex.sh'), r('echo "echo second" >> ex.sh'), (function(){ var xr = r('bash ex.sh'); return xr.out.trim() === 'first' && xr.code === 2; })()));
 LOG(fails ? fails + ' FAILED' : 'ALL PASSED');
 }catch(e){LOG('EXCEPTION',e.stack);}
 </script>

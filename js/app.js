@@ -16,11 +16,43 @@
   /* ---------- Tiện ích ---------- */
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function stripHtml(html) { return String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function normVi(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  }
+  function hasMatch(haystack, q) {
+    if (!q) return true;
+    var raw = String(haystack || '').toLowerCase();
+    if (raw.indexOf(q.toLowerCase()) >= 0) return true;
+    return normVi(raw).indexOf(normVi(q)) >= 0;
+  }
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(function () { return fallbackCopy(text); });
+    }
+    return fallbackCopy(text);
+  }
+  function fallbackCopy(text) {
+    return new Promise(function (resolve, reject) {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) resolve(); else reject();
+      } catch (e) { reject(e); }
+    });
+  }
+  function isPlainObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
   function load(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
   var progress = load('lh_progress', {});
   function normProgress() {
-    progress.lessons = progress.lessons || {}; progress.quiz = progress.quiz || {}; progress.practice = progress.practice || {};
-    progress.reading = progress.reading || {}; progress.final = progress.final || {};
+    if (!isPlainObj(progress)) progress = {};
+    progress.lessons = isPlainObj(progress.lessons) ? progress.lessons : {};
+    progress.quiz = isPlainObj(progress.quiz) ? progress.quiz : {};
+    progress.practice = isPlainObj(progress.practice) ? progress.practice : {};
+    progress.reading = isPlainObj(progress.reading) ? progress.reading : {};
+    progress.final = isPlainObj(progress.final) ? progress.final : {};
   }
   normProgress();
   function save() { localStorage.setItem('lh_progress', JSON.stringify(progress)); }
@@ -31,24 +63,59 @@
     return Math.round(100 * done / (LESSONS.length + CHALLENGES.length));
   }
 
-  /* ---------- Giao diện sáng/tối ---------- */
+  /* ---------- Giao diện sáng/tối & Sidebar di động ---------- */
+  var backdrop = $('#sidebarBackdrop');
+  function setSidebarOpen(open) {
+    sidebar.classList.toggle('open', open);
+    if (backdrop) backdrop.hidden = !open;
+    if ($('#menuBtn')) $('#menuBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
   function applyTheme(t) { document.documentElement.setAttribute('data-theme', t); localStorage.setItem('lh_theme', t); }
   applyTheme(localStorage.getItem('lh_theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
   $('#themeBtn').onclick = function () { applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); };
-  $('#menuBtn').onclick = function () { sidebar.classList.toggle('open'); };
+  $('#menuBtn').onclick = function () {
+    var opening = !sidebar.classList.contains('open');
+    if (opening && panel && !panel.hidden) {
+      if (panel.contains(document.activeElement)) document.activeElement.blur();
+      panel.hidden = true;
+    }
+    setSidebarOpen(opening);
+  };
+  if (backdrop) backdrop.onclick = function () { setSidebarOpen(false); };
+  sidebar.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('a')) setSidebarOpen(false); });
+  var focusSearchOnRoute = false;
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      setSidebarOpen(false);
+      if (panel && !panel.hidden) {
+        if (panel.contains(document.activeElement)) document.activeElement.blur();
+        panel.hidden = true;
+      }
+    } else if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      var ae = document.activeElement;
+      var inHidden = ae && ae.closest && ae.closest('[hidden]');
+      var tag = (!inHidden && ae && ae.tagName || '').toUpperCase();
+      if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+        e.preventDefault();
+        var gInp = $('#gSearchInp') || $('#q');
+        if (gInp) gInp.focus();
+        else { focusSearchOnRoute = true; location.hash = '#/search'; }
+      }
+    }
+  });
 
   /* ---------- Sidebar ---------- */
   function renderSidebar(route) {
     var h = '<div style="padding:0 8px"><b>Tiến độ của bạn: ' + totalPct() + '%</b></div><div class="pbar"><i style="width:' + totalPct() + '%"></i></div>';
-    h += '<form id="sbSearchForm" style="margin:10px 4px 6px"><input id="sbSearchInp" class="search" style="padding:6px 10px;font-size:.85rem" placeholder="🔍 Tìm bài, lệnh, lỗi…" value="' + esc(lastSearchQuery) + '"></form>';
+    h += '<form id="sbSearchForm" style="margin:10px 4px 6px"><input id="sbSearchInp" class="search" style="padding:6px 10px;font-size:.85rem" placeholder="🔍 Tìm bài, lệnh, lỗi… (/)" value="' + esc(lastSearchQuery) + '"></form>';
     function link(href, text, tick) { return '<a href="' + href + '" class="' + (route === href ? 'active' : '') + '">' + text + (tick ? '<span class="tick">✓</span>' : '') + '</a>'; }
     h += '<div style="display:flex;gap:4px;margin:6px 0">' + link('#/', '🏠 Trang chủ') + link('#/mindset', '🧠 Cách học') + '</div>';
     h += '<h4>📚 Bài học cốt lõi (1 - 8)</h4>';
     LESSONS.forEach(function (l, i) { h += link('#/lesson/' + l.id, (i + 1) + '. ' + esc(l.title.split(' (')[0]), progress.lessons[l.id]); });
     h += '<h4>⌨️ Phòng luyện tập & Thực chiến</h4>' + link('#/practice', '🎯 7 Thử thách thực hành', CHALLENGES.every(function (c) { return progress.practice[c.id]; })) + link('#/reading', '👓 8 Bài đọc code script', READING.every(function (r) { return progress.reading[r.id]; })) + link('#/problems', '🧰 Cẩm nang 7 sự cố máy chủ') + link('#/final', '🎯 Checklist tốt nghiệp', FINAL.every(function (x, i) { return progress.final[i]; }));
-    h += '<h4>📖 Công cụ hỗ trợ</h4>' + link('#/cheatsheet', '📖 Tra cứu ~58 lệnh nhanh') + link('#/videos', '🎬 20 Video tuyển chọn') + link('#/resources', '🔗 Tài nguyên bên ngoài') + link('#/publish', '🚀 Đăng web & khóa AI');
+    h += '<h4>📖 Công cụ hỗ trợ</h4>' + link('#/cheatsheet', '📖 Tra cứu ~60 lệnh nhanh') + link('#/videos', '🎬 20 Video tuyển chọn') + link('#/resources', '🔗 Tài nguyên bên ngoài') + link('#/publish', '🚀 Đăng web & khóa AI');
     sidebar.innerHTML = h;
-    sidebar.classList.remove('open');
+    setSidebarOpen(false);
     var sForm = $('#sbSearchForm', sidebar), sInp = $('#sbSearchInp', sidebar);
     if (sForm && sInp) {
       sForm.onsubmit = function (e) {
@@ -63,7 +130,7 @@
   /* ---------- Terminal component ---------- */
   function mountTerminal(el, setup, onRun) {
     var sh, hist = [], hi = 0;
-    el.innerHTML = '<div class="term"><div class="term-head"><i style="background:#ef4444"></i><i style="background:#f59e0b"></i><i style="background:#22c55e"></i>&nbsp;Terminal mô phỏng trong trình duyệt (an toàn – dùng WSL2/Máy ảo cho Linux thật)<span class="sp"></span><button type="button" data-act="reset">↺ Làm lại</button></div><div class="term-body"></div></div>';
+    el.innerHTML = '<div class="term"><div class="term-head"><i style="background:#ef4444"></i><i style="background:#f59e0b"></i><i style="background:#22c55e"></i><span class="term-title">Terminal mô phỏng trong trình duyệt (an toàn – dùng WSL2/Máy ảo cho Linux thật)</span><button type="button" data-act="reset">↺ Làm lại</button></div><div class="term-body"></div></div>';
     var body = $('.term-body', el);
     var line, input, promptEl;
     function reset() {
@@ -93,14 +160,10 @@
         if (cmd.trim()) { hist.push(cmd.trim()); }
         hi = hist.length;
         var t = cmd.trim();
-        if (t === 'history') {
-          print(hist.map(function (h, i) { return String(i + 1).padStart(4) + '  ' + h; }).join('\n'));
-        } else {
-          var r = sh.run(cmd);
-          if (r.clear) body.innerHTML = '';
-          if (r.out) { print(r.out.replace(/\n$/, '')); }
-          if (r.err) { print(r.err.replace(/\n$/, ''), 'err'); }
-        }
+        var r = sh.run(cmd);
+        if (r.clear) body.innerHTML = '';
+        if (r.out) { print(r.out.replace(/\n$/, '')); }
+        if (r.err) { print(r.err.replace(/\n$/, ''), 'err'); }
         newLine(); input.focus();
         if (onRun) onRun(sh, hist, false);
       } else if (e.key === 'ArrowUp') { e.preventDefault(); if (hi > 0) { hi--; input.value = hist[hi]; } }
@@ -125,7 +188,7 @@
     body.addEventListener('click', function () { if (input && !getSelection().toString()) input.focus(); });
     $('[data-act=reset]', el).onclick = reset;
     reset();
-    return { reset: reset, shell: function () { return sh; }, history: function () { return hist; } };
+    return { reset: reset, shell: function () { return sh; }, history: function () { return hist; }, focus: function () { if (input) input.focus(); } };
   }
 
   /* ---------- Chung: nút sao chép cho <pre> ---------- */
@@ -135,7 +198,7 @@
       var b = document.createElement('button'); b.className = 'copy-btn'; b.type = 'button'; b.textContent = 'Sao chép';
       b.onclick = function () {
         var code = $('code', pre); var text = (code || pre).innerText.replace(/Sao chép$|Đã chép$/, '').trimEnd();
-        (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { b.textContent = 'Đã chép'; setTimeout(function () { b.textContent = 'Sao chép'; }, 1200); }, function () { });
+        copyText(text).then(function () { b.textContent = 'Đã chép'; setTimeout(function () { b.textContent = 'Sao chép'; }, 1200); }, function () { b.textContent = 'Không chép được'; setTimeout(function () { b.textContent = 'Sao chép'; }, 1200); });
       };
       pre.appendChild(b);
     });
@@ -157,14 +220,19 @@
     $('#progCopyBtn').onclick = function () {
       box.value = JSON.stringify(progress);
       box.select();
-      if (navigator.clipboard) navigator.clipboard.writeText(box.value);
-      msg.textContent = '✓ Đã chép mã tiến độ!';
+      copyText(box.value).then(function () {
+        msg.style.color = 'var(--ok)'; msg.textContent = '✓ Đã chép mã tiến độ!';
+      }, function () {
+        box.focus(); box.select();
+        msg.style.color = 'var(--ok)'; msg.textContent = '✓ Đã bôi đen mã ở ô trên – hãy bấm Ctrl+C để chép!';
+      });
     };
     $('#progLoadBtn').onclick = function () {
       try {
         var obj = JSON.parse(box.value.trim());
-        if (!obj || typeof obj !== 'object') throw new Error('Mã không hợp lệ');
+        if (!isPlainObj(obj)) throw new Error('Mã không hợp lệ');
         progress = obj; normProgress(); save();
+        msg.style.color = 'var(--ok)';
         msg.textContent = '✓ Đã khôi phục tiến độ!';
         setTimeout(function () { route(); }, 400);
       } catch (e) {
@@ -180,22 +248,32 @@
 
   /* ---------- Trang: Chủ ---------- */
   function pageHome() {
-    var h = '<section class="hero"><h1>Học Linux từ con số 0 🐧</h1><p>Đọc – gõ lệnh thật – tự kiểm tra – hỏi gia sư AI. Học theo lộ trình rõ ràng, bằng tiếng Việt, trên một terminal mô phỏng an toàn ngay trong trình duyệt.</p><div class="term-demo">hocvien@linux-lab:~$ ls -l\nhocvien@linux-lab:~$ cd Documents &amp;&amp; cat baocao.txt\nhocvien@linux-lab:~/Documents$ <span style="opacity:.6">▌</span></div><div class="row" style="margin-top:18px"><a class="btn" href="#/lesson/' + LESSONS[0].id + '">Bắt đầu bài 1 →</a><a class="btn alt" style="color:#e2e8f0;border-color:#475569" href="#/practice">Vào phòng luyện tập</a><a class="btn alt" style="color:#e2e8f0;border-color:#475569" href="#/search">🔍 Tìm kiếm nhanh</a></div></section>';
-    h += '<h3>Tiến độ: ' + totalPct() + '%</h3><div class="pbar" style="margin:0"><i style="width:' + totalPct() + '%"></i></div>';
-    h += '<h3>🧭 Cách sử dụng trang web này (Quy trình 4 bước cho người mới)</h3>' +
-      '<div class="tip">Trang web chia thành <b>4 khu vực ở thanh menu bên trái</b>. Bạn không cần mở ngẫu nhiên từng mục, hãy đi theo đúng luồng sau:<br>' +
-      '<b>Bước 1 – Học trong mục [BÀI HỌC] (Bài 1 → Bài 8):</b> Đọc lý thuyết kèm ví dụ màn hình mẫu → Gõ thử ngay vào <b>khung Terminal đen nhúng ở cuối bài học đó</b> → Làm <b>8 câu trắc nghiệm</b> cuối bài.<br>' +
-      '<b>Bước 2 – Luyện tay trong [PHÒNG LUYỆN TẬP]:</b> Ngay khi học xong Bài 3, 4, 5, 7, 8, bấm vào <b>Thử thách tương ứng</b> để tự gõ lệnh giải quyết bài toán (hệ thống tự chấm điểm ✓).<br>' +
-      '<b>Bước 3 – Rèn phản xạ công việc ở [KỸ NĂNG THỰC CHIẾN]:</b> Sau khi quen lệnh cơ bản (từ Bài 4–8), vào <a href="#/reading">👓 Phòng đọc code</a> để tập đọc hiểu các đoạn script/lệnh do AI viết và vào <a href="#/problems">🧰 Cẩm nang sự cố</a> để học quy trình bắt bệnh máy chủ.<br>' +
-      '<b>Bước 4 – Dùng [CÔNG CỤ] bất cứ lúc nào quên lệnh:</b> Mở <a href="#/cheatsheet">📖 Tra cứu lệnh</a>, <a href="#/search">🔍 Tìm kiếm toàn trang</a> hoặc xem <a href="#/videos">🎬 Video đã kiểm tra</a> khi cần minh họa trực quan.</div>';
+    var nextLesson = LESSONS.filter(function (l) { return !progress.lessons[l.id]; })[0];
+    var nextChallenge = CHALLENGES.filter(function (c) { return !progress.practice[c.id]; })[0];
+    var ctaHref = nextLesson ? '#/lesson/' + nextLesson.id : (nextChallenge ? '#/practice/' + nextChallenge.id : '#/final');
+    var ctaText = nextLesson
+      ? (LESSONS.indexOf(nextLesson) === 0 && !Object.keys(progress.lessons).length ? 'Bắt đầu bài 1 →' : 'Tiếp tục: Bài ' + (LESSONS.indexOf(nextLesson) + 1) + ' →')
+      : (nextChallenge ? 'Làm thử thách tiếp →' : 'Xem Checklist tốt nghiệp →');
+    var doneL = LESSONS.filter(function (l) { return progress.lessons[l.id]; }).length;
+    var doneC = CHALLENGES.filter(function (c) { return progress.practice[c.id]; }).length;
+    var doneR = READING.filter(function (r) { return progress.reading[r.id]; }).length;
+
+    var h = '<section class="hero"><h1>Học Linux từ con số 0 🐧</h1><p>Đọc – gõ lệnh thật – tự kiểm tra – hỏi gia sư AI. Học theo lộ trình rõ ràng, bằng tiếng Việt, trên một terminal mô phỏng an toàn ngay trong trình duyệt.</p><div class="term-demo">hocvien@linux-lab:~$ ls -l\nhocvien@linux-lab:~$ cd Documents &amp;&amp; cat baocao.txt\nhocvien@linux-lab:~/Documents$ <span style="opacity:.6">▌</span></div><div class="row" style="margin-top:18px"><a class="btn" href="' + ctaHref + '">' + esc(ctaText) + '</a><a class="btn alt" style="color:#e2e8f0;border-color:#475569" href="#/practice">Vào phòng luyện tập</a><a class="btn alt" style="color:#e2e8f0;border-color:#475569" href="#/search">🔍 Tìm kiếm nhanh</a></div></section>';
+    h += '<div class="row" style="justify-content:space-between;margin-top:16px"><b>Tiến độ tổng: ' + totalPct() + '%</b><span style="color:var(--muted);font-size:.88rem">Bài học: <b>' + doneL + '/' + LESSONS.length + '</b> · Thử thách: <b>' + doneC + '/' + CHALLENGES.length + '</b> · Đọc code: <b>' + doneR + '/' + READING.length + '</b></span></div><div class="pbar" style="margin:6px 0 14px"><i style="width:' + totalPct() + '%"></i></div>';
+    h += '<details class="sec-fold"><summary>🧭 Cách sử dụng trang web này (Quy trình 4 bước cho người mới)</summary><div class="sec-content">' +
+      '<b>Bước 1 – Học trong 8 bài cốt lõi:</b> Mỗi bài chia gọn 3 tab: <b>1. Lý thuyết &amp; Ví dụ</b> → <b>2. Terminal gõ thử</b> → <b>3. Trắc nghiệm 8 câu</b>.<br>' +
+      '<b>Bước 2 – Luyện tay trong Phòng luyện tập:</b> Sau Bài 3, 4, 5, 7, 8, vào <a href="#/practice">7 Thử thách thực hành</a> để tự giải bài toán (hệ thống tự chấm điểm ✓).<br>' +
+      '<b>Bước 3 – Rèn phản xạ thực chiến:</b> Vào <a href="#/reading">👓 8 Bài đọc code</a> để đọc hiểu script/lệnh AI viết và <a href="#/problems">🧰 Cẩm nang 7 sự cố</a> để học cách bắt bệnh máy chủ.<br>' +
+      '<b>Bước 4 – Tra cứu mọi lúc:</b> Mở <a href="#/cheatsheet">📖 Tra cứu lệnh</a>, <a href="#/search">🔍 Tìm kiếm toàn trang</a> (phím tắt <kbd>/</kbd>) hoặc <a href="#/videos">🎬 Video tuyển chọn</a>.' +
+      '</div></details>';
     h += '<h3>Lộ trình 8 bài học (kèm bài thực hành tương ứng)</h3><div class="grid">';
     LESSONS.forEach(function (l, i) {
       h += '<a class="card" href="#/lesson/' + l.id + '"><h4>' + (i + 1) + '. ' + esc(l.title) + '</h4><p>' + esc(l.summary) + '</p><p style="margin-top:8px"><span class="badge">' + l.level + '</span> ⏱ ' + l.minutes + ' phút ' + (progress.lessons[l.id] ? '<span class="done">✓ Xong</span>' : '') + '</p></a>';
     });
     h += '</div><h3>Trang web này có gì?</h3><div class="grid">' +
       '<div class="card"><h4>📚 Đọc hiểu</h4><p>8 bài từ khái niệm đến shell script, kèm 8 bài luyện đọc hiểu code & lệnh do AI sinh ra.</p></div>' +
-      '<div class="card"><h4>⌨️ Terminal mô phỏng</h4><p>Gõ lệnh thật (ls, cd, chmod, grep, find, tar, df, du, ps, systemctl, &amp;&amp;, ||, |…) an toàn.</p></div>' +
-      '<div class="card"><h4>✅ Tự kiểm tra</h4><p>Quiz cuối mỗi bài và 7 thử thách thực tế được chấm tự động theo trạng thái hệ thống.</p></div>' +
+      '<div class="card"><h4>⌨️ Terminal mô phỏng</h4><p>Gõ lệnh thật (ls, cd, chmod, grep, find, tar, df, du, ps, systemctl, ss, &amp;&amp;, ||, |…) an toàn.</p></div>' +
+      '<div class="card"><h4>✅ Tự kiểm tra</h4><p>Quiz cuối mỗi bài (64 câu) và 7 thử thách thực tế được chấm tự động theo trạng thái hệ thống.</p></div>' +
       '<div class="card"><h4>🤖 Gia sư AI (tùy chọn)</h4><p>Gợi ý thay vì đưa đáp án ngay; tự động chuyển đổi mô hình dự phòng khi quá tải.</p></div>' +
       '<div class="card"><h4>🧠 Tư duy & Xử lý sự cố</h4><p>Cách đọc lỗi, cẩm nang 7 sự cố thực tế (đầy đĩa, quyền thư mục, dịch vụ dừng…).</p></div>' +
       '<div class="card"><h4>🛠️ Bạn làm chủ</h4><p>Mã nguồn tĩnh, sao lưu tiến độ dễ dàng, đăng lên GitHub Pages của bạn.</p></div></div>';
@@ -207,52 +285,67 @@
 
   /* ---------- Trang: Tìm kiếm toàn trang ---------- */
   function pageSearch() {
-    view.innerHTML = '<h1>🔍 Tìm kiếm toàn trang</h1><p>Tìm nhanh trong toàn bộ <b>bài học</b>, <b>bảng tra lệnh</b>, <b>thử thách thực hành</b>, <b>phòng đọc code</b> và <b>cẩm nang xử lý sự cố</b>.</p>' +
-      '<input class="search" id="gSearchInp" placeholder="Nhập từ khóa (ví dụ: chmod, nginx, đầy đĩa, tar, quyền, ssh, grep…)" value="' + esc(lastSearchQuery) + '" autofocus>' +
+    view.innerHTML = '<h1>🔍 Tìm kiếm toàn trang</h1><p>Tìm nhanh trong toàn bộ <b>bài học</b>, <b>bảng tra lệnh</b>, <b>thử thách</b>, <b>phòng đọc code</b>, <b>cẩm nang sự cố</b> và <b>video/tài nguyên</b> (hỗ trợ gõ không dấu).</p>' +
+      '<input class="search" id="gSearchInp" placeholder="Nhập từ khóa (ví dụ: chmod, quyen, nginx, day dia, tar, ssh, grep…)" value="' + esc(lastSearchQuery) + '" autofocus>' +
       '<div id="gSearchOut" style="margin-top:16px"></div>';
     var inp = $('#gSearchInp'), out = $('#gSearchOut');
     function runSearch() {
-      var q = inp.value.trim().toLowerCase();
-      lastSearchQuery = inp.value.trim();
+      var q = inp.value.trim();
+      lastSearchQuery = q;
       var sbInp = $('#sbSearchInp', sidebar);
       if (sbInp && sbInp.value !== lastSearchQuery) sbInp.value = lastSearchQuery;
       if (!q) {
         out.innerHTML = '<div class="chips">' +
           ['chmod', 'Permission denied', 'nginx', 'tar', 'find', 'grep', 'ssh', 'systemctl', 'df -h'].map(function (kw) {
             return '<button type="button" class="chip kw-chip">' + esc(kw) + '</button>';
-          }).join('') + '</div><p style="color:var(--muted)">Gõ từ khóa ở trên hoặc bấm vào một từ khóa gợi ý.</p>';
+          }).join('') + '</div><p style="color:var(--muted)">Gõ từ khóa ở trên (có dấu hoặc không dấu đều được) hoặc bấm vào một từ khóa gợi ý.</p>';
         $$('.kw-chip', out).forEach(function (b) { b.onclick = function () { inp.value = b.textContent; runSearch(); }; });
         return;
       }
       var sec = '';
-      var mLessons = LESSONS.filter(function (l) { return (l.title + ' ' + l.summary + ' ' + stripHtml(l.body)).toLowerCase().indexOf(q) >= 0; });
+      var mLessons = LESSONS.filter(function (l) { return hasMatch(l.title + ' ' + l.summary + ' ' + stripHtml(l.body), q); });
       if (mLessons.length) {
         sec += '<h3>📚 Bài học (' + mLessons.length + ')</h3><div class="grid">' + mLessons.map(function (l) {
           return '<a class="card" href="#/lesson/' + l.id + '"><h4>' + esc(l.title) + '</h4><p>' + esc(l.summary) + '</p></a>';
         }).join('') + '</div>';
       }
-      var mCheat = CHEAT.filter(function (c) { return (c.cmd + ' ' + c.desc + ' ' + c.ex + ' ' + c.g).toLowerCase().indexOf(q) >= 0; });
+      var mCheat = CHEAT.filter(function (c) { return hasMatch(c.cmd + ' ' + c.desc + ' ' + c.ex + ' ' + c.g, q); });
       if (mCheat.length) {
         sec += '<h3>📖 Lệnh tra cứu (' + mCheat.length + ')</h3><div class="grid">' + mCheat.map(function (c) {
-          return '<div class="card cmd-card"><h4><code>' + esc(c.cmd) + '</code> <span class="badge">' + esc(c.g) + '</span></h4><p>' + esc(c.desc) + '</p><pre><code>' + esc(c.ex) + '</code></pre></div>';
+          return '<div class="card cmd-card"><h4><code>' + esc(c.cmd) + '</code> <span class="badge">' + esc(c.g) + '</span> ' + (c.sim ? '<span class="sim-badge sim">✓ Gõ thử được</span>' : '<span class="sim-badge real">🖥️ Máy thật</span>') + '</h4><p>' + esc(c.desc) + '</p><pre><code>' + esc(c.ex) + '</code></pre></div>';
         }).join('') + '</div>';
       }
-      var mCh = CHALLENGES.filter(function (c) { return (c.title + ' ' + c.goal).toLowerCase().indexOf(q) >= 0; });
+      var mCh = CHALLENGES.filter(function (c) { return hasMatch(c.title + ' ' + c.goal, q); });
       if (mCh.length) {
         sec += '<h3>⌨️ Thử thách thực hành (' + mCh.length + ')</h3><div class="grid">' + mCh.map(function (c) {
           return '<a class="card" href="#/practice/' + c.id + '"><h4>' + esc(c.title) + '</h4><p>' + esc(c.goal) + '</p></a>';
         }).join('') + '</div>';
       }
-      var mRead = READING.filter(function (r) { return (r.title + ' ' + r.what + ' ' + r.code).toLowerCase().indexOf(q) >= 0; });
+      var mRead = READING.filter(function (r) { return hasMatch(r.title + ' ' + r.what + ' ' + r.code, q); });
       if (mRead.length) {
         sec += '<h3>👓 Phòng đọc code (' + mRead.length + ')</h3><div class="grid">' + mRead.map(function (r) {
           return '<a class="card" href="#/reading/' + r.id + '"><h4>' + esc(r.title) + '</h4><p>' + esc(r.what) + '</p></a>';
         }).join('') + '</div>';
       }
-      var mProb = PLAYBOOK.filter(function (p) { return (p.title + ' ' + p.sign + ' ' + p.note + ' ' + p.steps.map(function (s) { return s.join(' '); }).join(' ')).toLowerCase().indexOf(q) >= 0; });
+      var mProb = PLAYBOOK.filter(function (p) { return hasMatch(p.title + ' ' + p.sign + ' ' + p.note + ' ' + p.steps.map(function (s) { return s.join(' '); }).join(' '), q); });
       if (mProb.length) {
         sec += '<h3>🧰 Cẩm nang sự cố (' + mProb.length + ')</h3><div class="grid">' + mProb.map(function (p) {
-          return '<a class="card" href="#/problems"><h4>' + p.icon + ' ' + esc(p.title) + '</h4><p>' + esc(p.sign) + '</p></a>';
+          return '<a class="card" href="#/problems/' + p.id + '"><h4>' + p.icon + ' ' + esc(p.title) + '</h4><p>' + esc(p.sign) + '</p></a>';
+        }).join('') + '</div>';
+      }
+      var mVid = VIDEOS.filter(function (v) { return hasMatch(v.t + ' ' + v.a + ' ' + v.why + ' ' + v.g, q); });
+      if (mVid.length) {
+        sec += '<h3>🎬 Video tuyển chọn (' + mVid.length + ')</h3><div class="grid">' + videoCards(mVid) + '</div>';
+      }
+      var mRes = [];
+      RES.forEach(function (g) {
+        g.items.forEach(function (item) {
+          if (hasMatch(g.g + ' ' + item.t + ' ' + item.d, q)) mRes.push(item);
+        });
+      });
+      if (mRes.length) {
+        sec += '<h3>🔗 Tài nguyên bên ngoài (' + mRes.length + ')</h3><div class="grid">' + mRes.map(function (i) {
+          return '<a class="card" href="' + esc(i.u) + '" target="_blank" rel="noopener"><h4>' + esc(i.t) + ' ↗</h4><p>' + esc(i.d) + '</p></a>';
         }).join('') + '</div>';
       }
       out.innerHTML = sec || '<p>Không tìm thấy nội dung khớp với "<b>' + esc(lastSearchQuery) + '</b>". Hãy thử từ khóa ngắn hơn hoặc hỏi Gia sư AI ở góc phải dưới.</p>';
@@ -260,35 +353,42 @@
     }
     inp.oninput = runSearch;
     runSearch();
+    if (focusSearchOnRoute) { focusSearchOnRoute = false; inp.focus(); }
   }
 
   /* ---------- Trang: Bài học ---------- */
+  function makePermSandbox() {
+    var t = Shell.defaultTree();
+    t.children.home.children.hocvien.children['script.sh'] = Shell.file('#!/bin/bash\necho hi\n');
+    t.children.home.children.hocvien.children['bimat.txt'] = Shell.file('bi mat\n');
+    t.children.home.children.hocvien.children['ho-so'] = Shell.dir({ 'luong.txt': Shell.file('1000\n') }, 0);
+    return { tree: t, cwd: '/home/hocvien' };
+  }
+  function makeOpsSandbox() {
+    var sv = Shell.defaultServices();
+    sv.nginx.active = false;
+    sv.nginx.logs.push('Nov 02 11:55:00 linux-lab systemd[1]: nginx.service: Service stopped unexpectedly.');
+    return { tree: Shell.defaultTree(), cwd: '/home/hocvien', services: sv };
+  }
   var sandboxes = {
-    't-quyen': function () {
-      var t = Shell.defaultTree();
-      t.children.home.children.hocvien.children['script.sh'] = Shell.file('#!/bin/bash\necho hi\n');
-      t.children.home.children.hocvien.children['bimat.txt'] = Shell.file('bi mat\n');
-      t.children.home.children.hocvien.children['ho-so'] = Shell.dir({ 'luong.txt': Shell.file('1000\n') }, 0);
-      return { tree: t, cwd: '/home/hocvien' };
-    },
-    't-vanhanh': function () {
-      var sv = Shell.defaultServices();
-      sv.nginx.active = false;
-      return { tree: Shell.defaultTree(), cwd: '/home/hocvien', services: sv };
-    }
+    't-quyen': makePermSandbox,
+    't-phan-quyen': makePermSandbox,
+    't-vanhanh': makeOpsSandbox,
+    't-van-hanh': makeOpsSandbox
   };
   function defaultSetup() { return { tree: Shell.defaultTree(), cwd: '/home/hocvien' }; }
 
   function pageLesson(id) {
     var idx = LESSONS.map(function (l) { return l.id; }).indexOf(id), L = LESSONS[idx];
     if (!L) return page404();
+    var currentRoute = '#/lesson/' + L.id;
     var h = '<h1>' + (idx + 1) + '. ' + esc(L.title) + '</h1><div class="meta"><span class="badge">' + L.level + '</span><span>⏱ ~' + L.minutes + ' phút</span><span>📖 Tham chiếu giáo trình: ' + esc(L.src) + '</span></div>';
-    
+
     // Tab bar phân lớp bài học: Lý thuyết / Thực hành / Trắc nghiệm
-    h += '<div class="lesson-nav-tabs">' +
-      '<button type="button" class="lesson-tab-btn active" data-tab="theory">📖 1. Lý thuyết &amp; Ví dụ</button>' +
-      '<button type="button" class="lesson-tab-btn" data-tab="lab">⌨️ 2. Terminal gõ thử</button>' +
-      '<button type="button" class="lesson-tab-btn" data-tab="quiz">📝 3. Trắc nghiệm (' + L.quiz.length + ' câu) ' + (progress.quiz[L.id] != null ? '<span class="done">(' + progress.quiz[L.id] + '/' + L.quiz.length + ')</span>' : '') + '</button>' +
+    h += '<div class="lesson-nav-tabs" role="tablist">' +
+      '<button type="button" class="lesson-tab-btn active" role="tab" aria-selected="true" data-tab="theory">📖 1. Lý thuyết &amp; Ví dụ</button>' +
+      '<button type="button" class="lesson-tab-btn" role="tab" aria-selected="false" data-tab="lab">⌨️ 2. Terminal gõ thử</button>' +
+      '<button type="button" class="lesson-tab-btn" role="tab" aria-selected="false" data-tab="quiz">📝 3. Trắc nghiệm (' + L.quiz.length + ' câu) ' + (progress.quiz[L.id] != null ? '<span class="done">(' + progress.quiz[L.id] + '/' + L.quiz.length + ')</span>' : '') + '</button>' +
       '</div>';
 
     // Panel 1: Lý thuyết
@@ -307,11 +407,13 @@
     }
     h += '<div class="row" style="margin-top:20px"><button type="button" class="btn" id="goLabBtn">Sang phần gõ thử Terminal →</button><button type="button" class="btn alt" id="goQuizBtn">Làm trắc nghiệm (' + L.quiz.length + ' câu) →</button></div></div>';
 
-    // Panel 2: Thực hành gõ thử (Chia đôi màn hình: bên trái tóm tắt lệnh, bên phải Terminal)
+    // Panel 2: Thực hành gõ thử (Chia đôi màn hình: bên trái hướng dẫn + check live, bên phải Terminal)
+    var labData = L.lab || { intro: 'Gõ thử các lệnh vừa học vào Terminal để quan sát kết quả thực tế:', steps: [] };
     h += '<div class="lesson-tab-panel" id="panelLab" hidden>' +
-      '<h3>⌨️ Phòng gõ thử thực hành – ' + esc(L.title) + '</h3>' +
-      '<p>Đọc lệnh hướng dẫn bên dưới và tự gõ vào Terminal để tận mắt thấy kết quả:</p>' +
-      '<div class="mini-term" data-id="' + (sandboxes['t-' + L.id] ? 't-' + L.id : 't-default') + '"></div>' +
+      '<div class="split-lab">' +
+      '<div class="lab-guide"><h4>⌨️ Hướng dẫn gõ thử – Bài ' + (idx + 1) + '</h4><p style="margin:4px 0 8px">' + esc(labData.intro) + '</p><ul class="lab-steps" id="labSteps"></ul><div id="labDoneMsg"></div></div>' +
+      '<div><div class="mini-term" data-id="' + (sandboxes['t-' + L.id] ? 't-' + L.id : 't-default') + '"></div></div>' +
+      '</div>' +
       '<div class="row" style="margin-top:16px"><button type="button" class="btn alt" id="backTheoryBtn">← Xem lại lý thuyết</button><button type="button" class="btn" id="labToQuizBtn">Sang làm trắc nghiệm (' + L.quiz.length + ' câu) →</button></div>' +
       '</div>';
 
@@ -322,7 +424,7 @@
       q.o.forEach(function (o, oi) { h += '<label><input type="radio" name="q' + qi + '" value="' + oi + '"> ' + esc(o) + '</label>'; });
       h += '<div class="why" hidden></div></div>';
     });
-    h += '<div class="row"><button class="btn" id="gradeBtn" type="button">Chấm điểm</button><span id="score">' + (progress.quiz[L.id] != null ? 'Điểm gần nhất: ' + progress.quiz[L.id] + '/' + L.quiz.length : '') + '</span></div></section></div>';
+    h += '<div class="row"><button class="btn" id="gradeBtn" type="button">Chấm điểm</button><button class="btn alt" id="resetQuizBtn" type="button">↺ Làm lại</button><span id="score">' + (progress.quiz[L.id] != null ? 'Điểm gần nhất: ' + progress.quiz[L.id] + '/' + L.quiz.length : '') + '</span></div></section></div>';
 
     var vids = VIDEOS.filter(function (v) { return v.lessons.indexOf(L.id) >= 0; });
     if (vids.length) {
@@ -333,8 +435,28 @@
     h += '<div class="pager">' + (idx > 0 ? '<a class="btn alt" href="#/lesson/' + LESSONS[idx - 1].id + '">← ' + esc(LESSONS[idx - 1].title.split(' (')[0]) + '</a>' : '<span></span>') + (idx < LESSONS.length - 1 ? '<a class="btn" href="#/lesson/' + LESSONS[idx + 1].id + '">' + esc(LESSONS[idx + 1].title.split(' (')[0]) + ' →</a>' : '<a class="btn" href="#/practice">Sang phòng luyện tập →</a>') + '</div>';
     view.innerHTML = h;
 
-    // Kích hoạt Terminal
-    $$('.mini-term').forEach(function (el) { mountTerminal(el, sandboxes[el.getAttribute('data-id')] || defaultSetup); });
+    // Kích hoạt Terminal + theo dõi tiến độ gõ thử trong Tab 2
+    function updateLabSteps(sh, hist) {
+      var ul = $('#labSteps'), msgEl = $('#labDoneMsg');
+      if (!ul) return;
+      if (!labData.steps.length) { ul.innerHTML = ''; return; }
+      var allOk = true;
+      ul.innerHTML = labData.steps.map(function (st) {
+        var ok = false; try { ok = !!st.check(sh, hist); } catch (e) { }
+        if (!ok) allOk = false;
+        return '<li class="' + (ok ? 'ok' : '') + '"><span class="st">' + (ok ? '✓' : '') + '</span><div><code class="lab-cmd">' + esc(st.cmd) + '</code><span class="lab-desc">' + esc(st.label) + '</span></div></li>';
+      }).join('');
+      if (msgEl) {
+        msgEl.innerHTML = (allOk && hist.length)
+          ? '<div class="success" style="margin-top:10px">🎉 <b>Tuyệt vời!</b> Bạn đã gõ thử xong tất cả các bước của bài này. Hãy chuyển sang tab <b>3. Trắc nghiệm</b>!</div>'
+          : '';
+      }
+    }
+    var termInsts = $$('.mini-term').map(function (el) {
+      return mountTerminal(el, sandboxes[el.getAttribute('data-id')] || defaultSetup, function (sh, hist) {
+        updateLabSteps(sh, hist);
+      });
+    });
 
     // Xử lý chuyển Tab
     var tabs = $$('.lesson-tab-btn'), panels = {
@@ -343,15 +465,25 @@
       quiz: $('#panelQuiz')
     };
     function switchTab(name) {
-      tabs.forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-tab') === name); });
+      tabs.forEach(function (b) {
+        var active = b.getAttribute('data-tab') === name;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
       Object.keys(panels).forEach(function (k) { if (panels[k]) panels[k].hidden = (k !== name); });
       window.scrollTo(0, 0);
+      if (name === 'lab' && termInsts[0]) termInsts[0].focus();
     }
     tabs.forEach(function (b) { b.onclick = function () { switchTab(b.getAttribute('data-tab')); }; });
     if ($('#goLabBtn')) $('#goLabBtn').onclick = function () { switchTab('lab'); };
     if ($('#goQuizBtn')) $('#goQuizBtn').onclick = function () { switchTab('quiz'); };
     if ($('#backTheoryBtn')) $('#backTheoryBtn').onclick = function () { switchTab('theory'); };
     if ($('#labToQuizBtn')) $('#labToQuizBtn').onclick = function () { switchTab('quiz'); };
+    function syncDoneBtn() {
+      var btn = $('#doneBtn');
+      btn.textContent = progress.lessons[L.id] ? '✓ Đã hoàn thành (bấm để bỏ)' : 'Đánh dấu đã học xong';
+      btn.classList.toggle('alt', !!progress.lessons[L.id]);
+    }
     $('#gradeBtn').onclick = function () {
       var ok = 0;
       L.quiz.forEach(function (q, qi) {
@@ -366,9 +498,24 @@
       });
       progress.quiz[L.id] = ok; save();
       $('#score').textContent = 'Điểm: ' + ok + '/' + L.quiz.length + (ok === L.quiz.length ? ' 🎉 Tuyệt vời!' : ' – xem lại phần giải thích rồi thử lại nhé.');
-      if (ok === L.quiz.length && !progress.lessons[L.id]) { progress.lessons[L.id] = true; save(); renderSidebar(location.hash.slice(1) ? '#' + location.hash.slice(1) : '#/'); $('#doneBtn').textContent = '✓ Đã hoàn thành (bấm để bỏ)'; $('#doneBtn').classList.add('alt'); }
+      var qTab = $('[data-tab="quiz"] .done');
+      if (qTab) qTab.textContent = '(' + ok + '/' + L.quiz.length + ')';
+      if (ok === L.quiz.length && !progress.lessons[L.id]) {
+        progress.lessons[L.id] = true; save(); renderSidebar(currentRoute); syncDoneBtn();
+      }
     };
-    $('#doneBtn').onclick = function () { progress.lessons[L.id] = !progress.lessons[L.id]; save(); route(); };
+    $('#resetQuizBtn').onclick = function () {
+      $$('#panelQuiz input[type=radio]').forEach(function (inp) { inp.checked = false; });
+      $$('#panelQuiz .qitem').forEach(function (box) {
+        box.classList.remove('right', 'wrong');
+        $$('label', box).forEach(function (l) { l.classList.remove('sel'); });
+        var why = $('.why', box); if (why) { why.hidden = true; why.textContent = ''; }
+      });
+      $('#score').textContent = '';
+    };
+    $('#doneBtn').onclick = function () {
+      progress.lessons[L.id] = !progress.lessons[L.id]; save(); syncDoneBtn(); renderSidebar(currentRoute);
+    };
     $('#askBtn').onclick = function () { openAI('Mình đang học bài "' + L.title + '". Hãy kiểm tra mình bằng 2 câu hỏi ngắn, không đưa đáp án ngay.'); };
   }
 
@@ -397,6 +544,7 @@
       } else { res.innerHTML = announce ? '<div class="hint-box">Chưa đạt hết mục tiêu. Đọc lại các mục ở trên, và đọc kỹ thông báo lỗi (nếu có) trong terminal nhé.</div>' : ''; }
     }
     term = mountTerminal($('.mini-term'), C.setup, function (sh, hist, isReset) { if (isReset) { $('#result').innerHTML = ''; } evaluate(false, sh, hist); });
+    try { $('.term-line input', view).focus({ preventScroll: true }); } catch (e) { }
     $('#checkBtn').onclick = function () { evaluate(true, term.shell(), term.history()); };
     $('#hintBtn').onclick = function () {
       if (shown < C.hints.length) { shown++; var d = document.createElement('div'); d.className = 'hint-box'; d.innerHTML = '<b>Gợi ý ' + shown + '/' + C.hints.length + (shown === C.hints.length ? ' (đáp án)' : '') + ':</b> ' + esc(C.hints[shown - 1]); $('#hints').appendChild(d); }
@@ -406,15 +554,18 @@
 
   /* ---------- Trang: Tra lệnh ---------- */
   function pageCheat() {
-    var groups = ['Tất cả'].concat(CHEAT.map(function (c) { return c.g; }).filter(function (g, i, a) { return a.indexOf(g) === i; }));
-    view.innerHTML = '<h1>📖 Tra cứu lệnh</h1><p>Gõ tên lệnh hoặc từ khóa tiếng Việt (ví dụ: <i>xóa</i>, <i>quyền</i>, <i>mạng</i>, <i>nén</i>, <i>dung lượng</i>).</p><input class="search" id="q" placeholder="Tìm lệnh…" autofocus><div class="chips" id="chips"></div><div class="grid" id="list"></div>';
+    var groups = ['Tất cả', '✓ Gõ thử được'].concat(CHEAT.map(function (c) { return c.g; }).filter(function (g, i, a) { return a.indexOf(g) === i; }));
+    view.innerHTML = '<h1>📖 Tra cứu lệnh</h1><p>Gõ tên lệnh hoặc từ khóa tiếng Việt (có dấu hay không dấu đều được, ví dụ: <i>xoa</i>, <i>quyen</i>, <i>mang</i>, <i>nen</i>, <i>dung luong</i>).</p><input class="search" id="q" placeholder="Tìm lệnh…" autofocus><div class="chips" id="chips"></div><div class="grid" id="list"></div>';
     var cur = 'Tất cả';
     function draw() {
-      var q = $('#q').value.toLowerCase().trim();
+      var q = $('#q').value.trim();
       $('#chips').innerHTML = groups.map(function (g) { return '<button type="button" class="chip ' + (g === cur ? 'on' : '') + '" data-g="' + esc(g) + '">' + esc(g) + '</button>'; }).join('');
       $$('.chip').forEach(function (b) { b.onclick = function () { cur = b.getAttribute('data-g'); draw(); }; });
-      var list = CHEAT.filter(function (c) { return (cur === 'Tất cả' || c.g === cur) && (!q || (c.cmd + ' ' + c.desc + ' ' + c.ex).toLowerCase().indexOf(q) >= 0); });
-      $('#list').innerHTML = list.length ? list.map(function (c) { return '<div class="card cmd-card"><h4><code>' + esc(c.cmd) + '</code> <span class="badge">' + esc(c.g) + '</span></h4><p>' + esc(c.desc) + '</p><pre><code>' + esc(c.ex) + '</code></pre></div>'; }).join('') : '<p>Không có lệnh phù hợp. Thử <a href="#/search">Tìm kiếm toàn trang</a> hoặc hỏi gia sư AI nhé!</p>';
+      var list = CHEAT.filter(function (c) {
+        var gOk = cur === 'Tất cả' || (cur === '✓ Gõ thử được' ? !!c.sim : c.g === cur);
+        return gOk && hasMatch(c.cmd + ' ' + c.desc + ' ' + c.ex, q);
+      });
+      $('#list').innerHTML = list.length ? list.map(function (c) { return '<div class="card cmd-card"><h4><code>' + esc(c.cmd) + '</code> <span class="badge">' + esc(c.g) + '</span> ' + (c.sim ? '<span class="sim-badge sim">✓ Gõ thử được</span>' : '<span class="sim-badge real">🖥️ Máy thật</span>') + '</h4><p>' + esc(c.desc) + '</p><pre><code>' + esc(c.ex) + '</code></pre></div>'; }).join('') : '<p>Không có lệnh phù hợp. Thử <a href="#/search">Tìm kiếm toàn trang</a> hoặc hỏi gia sư AI nhé!</p>';
       enhance($('#list'));
     }
     $('#q').oninput = draw; draw();
@@ -515,13 +666,18 @@
   }
 
   /* ---------- Cẩm nang sự cố ---------- */
-  function pageProblems() {
+  function pageProblems(targetId) {
     var h = '<h1>🧰 Cẩm nang xử lý sự cố cơ bản</h1><p>Mỗi sự cố theo một quy trình: <b>triệu chứng → kiểm tra → hiểu nguyên nhân → sửa → kiểm tra lại</b>. Hãy <b>tự đoán</b> bước tiếp theo trước khi mở từng mục. Nhiều lệnh chẩn đoán (<code>df -h</code>, <code>du -sh</code>, <code>ps aux</code>, <code>systemctl status</code>, <code>journalctl -u</code>) đã có thể gõ thử ngay trong <a href="#/practice">Phòng luyện tập</a>.</p>';
     PLAYBOOK.forEach(function (p) {
-      h += '<details class="card" style="margin:10px 0"><summary style="cursor:pointer;font-weight:700">' + p.icon + ' ' + esc(p.title) + '</summary><p style="margin:10px 0"><b>Triệu chứng:</b> ' + esc(p.sign) + '</p><table><tr><th style="width:44%">Lệnh</th><th>Vì sao chạy lệnh này?</th></tr>' + p.steps.map(function (s) { return '<tr><td><code>' + esc(s[0]) + '</code></td><td>' + esc(s[1]) + '</td></tr>'; }).join('') + '</table><div class="warn" style="margin-bottom:0">⚠️ ' + esc(p.note) + '</div></details>';
+      var hit = targetId && p.id === targetId;
+      h += '<details id="prob-' + esc(p.id) + '" class="card' + (hit ? ' highlight' : '') + '" style="margin:10px 0"' + (hit ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">' + p.icon + ' ' + esc(p.title) + '</summary><p style="margin:10px 0"><b>Triệu chứng:</b> ' + esc(p.sign) + '</p><table><tr><th style="width:44%">Lệnh</th><th>Vì sao chạy lệnh này?</th></tr>' + p.steps.map(function (s) { return '<tr><td><code>' + esc(s[0]) + '</code></td><td>' + esc(s[1]) + '</td></tr>'; }).join('') + '</table><div class="warn" style="margin-bottom:0">⚠️ ' + esc(p.note) + '</div></details>';
     });
     h += '<div class="row"><button class="btn alt" id="aiProb" type="button">🤖 Cho mình một tình huống giả định để tập chẩn đoán</button></div>';
     view.innerHTML = h;
+    if (targetId) {
+      var el = $('#prob-' + targetId);
+      if (el && el.scrollIntoView) setTimeout(function () { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 50);
+    }
     $('#aiProb').onclick = function () { openAI('Hãy đóng vai máy chủ Linux gặp một sự cố cơ bản (không nói trước nguyên nhân). Mô tả triệu chứng, rồi để mình đề xuất lệnh kiểm tra từng bước; bạn trả lời kết quả giả định của lệnh đó.'); };
   }
 
@@ -591,8 +747,13 @@
   function addMsg(cls, html) { var m = document.createElement('div'); m.className = 'msg ' + cls; m.innerHTML = html; $('.ai-msgs', panel).appendChild(m); $('.ai-msgs', panel).scrollTop = 1e9; enhance(m); return m; }
   function buildAI() {
     if (aiBuilt) return; aiBuilt = true;
-    panel.innerHTML = '<div class="ai-head">🤖 Gia sư Linux <span class="sp"></span><button type="button" id="aiCfg" title="Cài đặt khóa API">⚙️</button><button type="button" id="aiClose" title="Đóng">✕</button></div><div id="aiSet" class="ai-settings" hidden></div><div class="ai-msgs"></div><div class="ai-chips"></div><form class="ai-form"><textarea placeholder="Hỏi về Linux… (Enter để gửi)" rows="1"></textarea><button class="btn small" type="submit">Gửi</button></form>';
-    $('#aiClose').onclick = function () { panel.hidden = true; };
+    panel.innerHTML = '<div class="ai-head">🤖 Gia sư Linux <span class="sp"></span><button type="button" id="aiReset" title="Hội thoại mới">↺</button><button type="button" id="aiCfg" title="Cài đặt khóa API">⚙️</button><button type="button" id="aiClose" title="Đóng">✕</button></div><div id="aiSet" class="ai-settings" hidden></div><div class="ai-msgs"></div><div class="ai-chips"></div><form class="ai-form"><textarea placeholder="Hỏi về Linux… (Enter để gửi)" rows="1"></textarea><button class="btn small" type="submit">Gửi</button></form>';
+    $('#aiClose').onclick = function () { if (panel.contains(document.activeElement)) document.activeElement.blur(); panel.hidden = true; };
+    $('#aiReset').onclick = function () {
+      AI.reset();
+      $('.ai-msgs', panel).innerHTML = '';
+      addMsg('bot', 'Đã bắt đầu cuộc trò chuyện mới. Bạn muốn hỏi gì về bài đang học?');
+    };
     $('#aiCfg').onclick = function () { var s = $('#aiSet'); s.hidden = !s.hidden; drawSettings(); };
     ['Giải thích lệnh ls -la từng phần', 'Ra cho mình 3 câu hỏi kiểm tra', 'Mình bị lỗi Permission denied'].forEach(function (t) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = t; b.onclick = function () { send(t); }; $('.ai-chips', panel).appendChild(b);
@@ -608,24 +769,28 @@
       '<input id="kInp" type="password" placeholder="AIza…" value="' + esc(AI.getKey()) + '" autocomplete="off">' +
       '<b>Mô hình ưu tiên</b> <small>(tự động chuyển mô hình dự phòng nếu quá tải)</small>' +
       '<input id="mInp" list="mList" value="' + esc(AI.getModel()) + '">' +
-      '<datalist id="mList"><option value="gemini-3.8-flash"><option value="gemini-3.8-flash-lite"><option value="gemini-2.5-flash-lite"><option value="gemini-2.0-flash"><option value="gemini-3.8-pro"></datalist>' +
+      '<datalist id="mList"><option value="gemini-3.8-flash"><option value="gemini-3.6-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-flash-latest"><option value="gemini-3.8-pro"></datalist>' +
       '<div class="row" style="margin:0"><button type="button" class="btn small" id="kSave">Lưu</button><button type="button" class="btn small alt" id="kDetect">🔍 Tự dò model</button><button type="button" class="btn small alt" id="kDel">Xóa khóa</button></div>';
     $('#kSave').onclick = function () { AI.setKey($('#kInp').value); AI.setModel($('#mInp').value); $('#aiSet').hidden = true; addMsg('bot', AI.hasKey() ? '✅ Đã lưu cấu hình (mô hình: <code>' + esc(AI.getModel()) + '</code>, có tự động dự phòng). Hỏi mình đi!' : 'Đã xóa khóa.'); };
     $('#kDetect').onclick = function () {
       AI.setKey($('#kInp').value);
       if (!AI.hasKey()) { addMsg('bot', '⚠️ Hãy dán khóa API trước khi dò mô hình.'); return; }
-      var btn = $('#kDetect'); btn.textContent = 'Đang dò…';
-      AI.listModels().then(function (list) {
-        btn.textContent = '🔍 Tự dò model';
-        if (list && list.length) {
-          $('#mList').innerHTML = list.map(function (m) { return '<option value="' + esc(m) + '">'; }).join('');
-          $('#mInp').value = list[0];
-          AI.setModel(list[0]);
-          addMsg('bot', '✅ Đã tìm thấy ' + list.length + ' mô hình khả dụng cho khóa của bạn. Đã chọn: <code>' + esc(list[0]) + '</code>.');
+      var btn = $('#kDetect'); btn.textContent = 'Đang dò…'; btn.disabled = true;
+      AI.discoverModels().then(function (res) {
+        btn.textContent = '🔍 Tự dò model'; btn.disabled = false;
+        if (!res.live) {
+          addMsg('bot', '⚠️ Không dò được danh sách mô hình từ Google: <b>' + esc(res.error || 'Khóa API hoặc mạng có vấn đề') + '</b>. Hãy kiểm tra lại khóa API.');
+          return;
+        }
+        if (res.models && res.models.length) {
+          $('#mList').innerHTML = res.models.map(function (m) { return '<option value="' + esc(m) + '">'; }).join('');
+          $('#mInp').value = res.models[0];
+          AI.setModel(res.models[0]);
+          addMsg('bot', '✅ Đã tìm thấy ' + res.models.length + ' mô hình khả dụng cho khóa của bạn. Đã chọn: <code>' + esc(res.models[0]) + '</code>.');
         }
       });
     };
-    $('#kDel').onclick = function () { AI.setKey(''); $('#kInp').value = ''; AI.reset(); };
+    $('#kDel').onclick = function () { AI.setKey(''); $('#kInp').value = ''; AI.reset(); addMsg('bot', '🗑️ Đã xóa khóa API khỏi trình duyệt này.'); };
   }
   function send(text) {
     buildAI(); panel.hidden = false;
@@ -635,14 +800,14 @@
     AI.ask(text, aiContext()).then(function (t) { wait.innerHTML = AI.md(t); enhance(wait); $('.ai-msgs', panel).scrollTop = 1e9; })
       .catch(function (err) { wait.innerHTML = '⚠️ Lỗi: ' + esc(err.message) + '<br><small>Mẹo: bấm ⚙️ → <b>🔍 Tự dò model</b> để chọn mô hình đang rảnh cho khóa của bạn, hoặc thử lại sau ít giây.</small>'; });
   }
-  function openAI(prefill) { buildAI(); panel.hidden = false; var ta = $('textarea', panel); if (prefill) { ta.value = prefill; } ta.focus(); }
-  $('#aiFab').onclick = function () { buildAI(); panel.hidden = !panel.hidden; if (!panel.hidden) $('textarea', panel).focus(); };
+  function openAI(prefill) { setSidebarOpen(false); buildAI(); panel.hidden = false; var ta = $('textarea', panel); if (prefill) { ta.value = prefill; } ta.focus(); }
+  $('#aiFab').onclick = function () { buildAI(); panel.hidden = !panel.hidden; if (!panel.hidden) { setSidebarOpen(false); $('textarea', panel).focus(); } };
 
   /* ---------- Router ---------- */
   function route() {
     var hash = location.hash.replace(/^#/, '') || '/', parts = hash.split('/').filter(Boolean);
     var key = '#' + hash;
-    renderSidebar(parts[0] === 'lesson' ? '#/lesson/' + parts[1] : (parts[0] === 'practice' ? '#/practice' : (parts[0] === 'reading' ? '#/reading' : key)));
+    renderSidebar(parts[0] === 'lesson' ? '#/lesson/' + parts[1] : (parts[0] === 'practice' ? '#/practice' : (parts[0] === 'reading' ? '#/reading' : (parts[0] === 'problems' ? '#/problems' : key))));
     var p = parts[0];
     if (!p) pageHome();
     else if (p === 'search') pageSearch();
@@ -653,7 +818,7 @@
     else if (p === 'resources') pageResources();
     else if (p === 'own') pageOwn();
     else if (p === 'reading') pageReading(parts[1]);
-    else if (p === 'problems') pageProblems();
+    else if (p === 'problems') pageProblems(parts[1]);
     else if (p === 'final') pageFinal();
     else if (p === 'videos') pageVideos();
     else if (p === 'publish') pagePublish();

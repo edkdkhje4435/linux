@@ -25,7 +25,7 @@ window.LESSONS = [
 <h3>3. Linux khác Windows ở điểm nào quan trọng nhất?</h3>
 <table>
 <tr><th>Khía cạnh</th><th>Windows</th><th>Linux</th><th>Ví dụ thực tế bạn sẽ gặp</th></tr>
-<tr><td><b>Cấu trúc ổ đĩa</b></td><td>Chia thành <code>C:\</code>, <code>D:\</code></td><td>Một cây thư mục duy nhất bắt đầu từ gốc <code>/</code></td><td>Đường dẫn trên Linux dùng dấu gạch chéo xuôi: <code>/home/hocvien/ghichu.txt</code></td></tr>
+<tr><td><b>Cấu trúc ổ đĩa</b></td><td>Chia thành <code>C:\\</code>, <code>D:\\</code></td><td>Một cây thư mục duy nhất bắt đầu từ gốc <code>/</code></td><td>Đường dẫn trên Linux dùng dấu gạch chéo xuôi: <code>/home/hocvien/ghichu.txt</code></td></tr>
 <tr><td><b>Chữ HOA / thường</b></td><td>Không phân biệt</td><td><b>Phân biệt tuyệt đối</b></td><td><code>BaoCao.txt</code> và <code>baocao.txt</code> là <b>2 file hoàn toàn khác nhau</b> có thể nằm cạnh nhau!</td></tr>
 <tr><td><b>Quyền quản trị</b></td><td>Administrator</td><td><code>root</code> (siêu quản trị) / <code>sudo</code></td><td>Bình thường bạn dùng tài khoản thường; khi cần cài phần mềm mới thêm chữ <code>sudo</code> ở đầu lệnh.</td></tr>
 <tr><td><b>Cài phần mềm</b></td><td>Tải file <code>.exe</code> trên mạng về bấm Next</td><td>Tải tự động từ kho chính thức (repo) bằng 1 dòng lệnh</td><td>Gõ <code>sudo dnf install nginx</code> (Rocky) hoặc <code>sudo apt install nginx</code> (Ubuntu).</td></tr>
@@ -45,25 +45,23 @@ window.LESSONS = [
 
 <h3>5. Chuẩn bị môi trường thực hành an toàn</h3>
 <ol>
-<li><b>Ngay trên trang web này (Bắt đầu ngay không cần cài đặt):</b> Cuộn xuống cuối bài hoặc vào <a href="#/practice">Phòng luyện tập</a> để gõ lệnh trên Terminal mô phỏng – an toàn tuyệt đối 100%, không thể làm hỏng máy tính của bạn.</li>
+<li><b>Ngay trên trang web này (Bắt đầu ngay không cần cài đặt):</b> Chuyển sang tab <b>2. Terminal gõ thử</b> hoặc vào <a href="#/practice">Phòng luyện tập</a> để gõ lệnh trên Terminal mô phỏng – an toàn tuyệt đối 100%, không thể làm hỏng máy tính của bạn.</li>
 <li><b>WSL2 trên Windows 10/11 (Nhẹ, thật):</b> Mở PowerShell bằng quyền Admin, gõ <code>wsl --install</code> rồi khởi động lại máy là có ngay một hệ thống Linux thật chạy song song trong Windows.</li>
 <li><b>Máy ảo VirtualBox / VMware (Chuẩn nhất để luyện quản trị hệ thống):</b> Cài Rocky Linux hoặc Ubuntu lên máy ảo. <b>Mẹo sống còn:</b> Trước khi thử bất kỳ lệnh xóa hay sửa cấu hình hệ thống nào, hãy bấm chụp <b>Snapshot</b> (ảnh chụp trạng thái máy ảo) – nếu làm hỏng máy, chỉ mất 5 giây bấm Restore là máy sống lại nguyên vẹn!</li>
 </ol>
 <div class="warn"><b>Quy tắc vàng cho người mới:</b> Luôn đăng nhập bằng tài khoản người dùng thường và dùng <code>sudo</code> khi cần quyền quản trị; không đăng nhập trực tiếp bằng tài khoản <code>root</code> để làm việc hằng ngày.</div>
 
-<h3>6. Thử chạm tay vào Terminal ngay tại đây!</h3>
-<p>Đừng chỉ đọc lý thuyết! Hãy bấm chuột vào khung đen bên dưới, gõ thử từng dòng lệnh sau và nhấn <kbd>Enter</kbd> để tận mắt nhìn thấy cây thư mục Linux:</p>
-<ul>
-<li>Gõ <code>ls /</code> rồi nhấn Enter → Xem các thư mục nằm ngay dưới gốc <code>/</code> (bạn sẽ thấy <code>etc  home  tmp  var</code>).</li>
-<li>Gõ <code>cat /etc/hostname</code> rồi nhấn Enter → Đọc file cấu hình tên máy nằm trong <code>/etc</code>.</li>
-<li>Gõ <code>ls /var/log</code> rồi nhấn Enter → Xem nơi chứa các file nhật ký (log) của hệ thống.</li>
-</ul>
-<div class="mini-term" data-id="t-gioithieu"></div>
-
 <div class="tip"><b>🧭 Bước tiếp theo sau Bài 1:</b>
-<br>1. Gõ thử 3 lệnh ở khung Terminal ngay trên để quen cảm giác nhấn Enter.
-<br>2. Làm <b>8 câu trắc nghiệm</b> ngay bên dưới và bấm <b>Chấm điểm</b> (đạt 8/8 bài học sẽ tự động đánh dấu hoàn thành ✓).
-<br>3. Chuyển sang <b>Bài 2: Terminal & cấu trúc một dòng lệnh</b> để hiểu cách viết lệnh, tùy chọn và các phím tắt tăng tốc.</div>`,
+<br>1. Sang tab <b>2. Terminal gõ thử</b> ngay phía trên để chạy 3 lệnh khám phá thư mục gốc <code>/</code>, <code>/etc</code> và <code>/var/log</code>.
+<br>2. Làm <b>8 câu trắc nghiệm</b> ở tab <b>3. Trắc nghiệm</b> (đạt 8/8 bài học tự động đánh dấu hoàn thành ✓).</div>`,
+    lab: {
+      intro: 'Chạm tay vào Terminal lần đầu! Hãy gõ từng lệnh dưới đây rồi nhấn Enter để quan sát cây thư mục Linux:',
+      steps: [
+        { cmd: 'ls /', label: 'Liệt kê các thư mục nằm ngay dưới gốc / (etc, home, tmp, var).', check: function (sh, h) { return h.some(function (x) { return /\bls\b.*\//.test(x); }); } },
+        { cmd: 'cat /etc/hostname', label: 'Đọc file cấu hình tên máy nằm trong /etc.', check: function (sh, h) { return h.some(function (x) { return /\bcat\b.*\/etc\/hostname/.test(x); }); } },
+        { cmd: 'ls /var/log', label: 'Xem nơi chứa các file nhật ký (log) của hệ thống.', check: function (sh, h) { return h.some(function (x) { return /\bls\b.*\/var\/log/.test(x); }); } }
+      ]
+    },
     quiz: [
       { q: 'Thành phần nào chính xác là "Linux" theo nghĩa hẹp kỹ thuật?', o: ['Toàn bộ hệ điều hành gồm giao diện và phần mềm văn phòng', 'Kernel (nhân hệ điều hành) quản lý phần cứng', 'Trình duyệt web mã nguồn mở', 'Một ngôn ngữ lập trình'], a: 1, why: 'Linux chính xác là Kernel (nhân); khi ghép Kernel với bộ công cụ GNU, shell, trình quản lý gói... ta mới có một bản phân phối (Distro) như Ubuntu hay Rocky Linux.' },
       { q: 'Trên Linux, hai tên file "BaoCao.txt" và "baocao.txt" trong cùng một thư mục được hiểu là:', o: ['Cùng một file (ghi đè lên nhau)', 'Hai file hoàn toàn khác nhau', 'Tên không hợp lệ trên Linux', 'Chỉ khác nhau khi chạy trên máy chủ'], a: 1, why: 'Khác với Windows, hệ thống tập tin của Linux phân biệt chữ HOA và chữ thường tuyệt đối.' },
@@ -171,21 +169,18 @@ type cd         # Kiểm tra cd là lệnh nội bộ (builtin) hay file thực 
 </div>
 </details>
 
-<h3>6. Thực hành ngay tại chỗ (Hãy thử đủ 5 bước dưới đây!)</h3>
-<p>Bấm vào khung Terminal bên dưới và thực hành lần lượt:</p>
-<ol>
-<li>Gõ <code>ls</code> rồi Enter, sau đó gõ <code>ls -l</code> rồi Enter, rồi <code>ls -la</code> để tự mắt thấy sự khác biệt khi thêm tùy chọn <code>-l</code> và <code>-a</code>.</li>
-<li>Thử phím <b>Tab</b>: chỉ gõ <code>cat gh</code> rồi bấm phím <kbd>Tab</kbd> trên bàn phím của bạn — xem nó có tự điền thành <code>cat ghichu.txt</code> không!</li>
-<li>Thử phím <b>Tab gợi ý</b>: gõ <code>cd Do</code> rồi bấm phím <kbd>Tab</kbd> — xem máy in ra 2 gợi ý <code>Documents/  Downloads/</code>.</li>
-<li>Thử phím <kbd>↑</kbd>: bấm phím mũi tên lên <kbd>↑</kbd> trên bàn phím để gọi lại các lệnh vừa gõ.</li>
-<li>Thử tự tra cứu: gõ <code>man cp</code>, <code>ls --help</code> và <code>type cd</code>.</li>
-</ol>
-<div class="mini-term" data-id="t-terminal"></div>
-
 <div class="tip"><b>🧭 Bước tiếp theo sau Bài 2:</b>
-<br>1. Hoàn thành 5 thao tác thử nghiệm trong khung Terminal ở trên (đặc biệt là phím <kbd>Tab</kbd> và <kbd>↑</kbd>).
-<br>2. Làm <b>8 câu trắc nghiệm</b> bên dưới và bấm <b>Chấm điểm</b>.
-<br>3. Nếu muốn tra nhanh bất kỳ lệnh nào vừa học, bạn có thể mở thử <a href="#/cheatsheet">📖 Tra cứu lệnh</a> ở thanh bên trái, sau đó học tiếp <b>Bài 3: Cây thư mục & di chuyển</b> (bài 3 sẽ bắt đầu có <b>Thử thách chấm điểm tự động</b> đầu tiên!).</div>`,
+<br>1. Sang tab <b>2. Terminal gõ thử</b> để tự tay kiểm chứng tùy chọn <code>-l</code>, <code>-la</code>, phím <kbd>Tab</kbd>, mũi tên <kbd>↑</kbd> và <code>man</code>.
+<br>2. Làm <b>8 câu trắc nghiệm</b> ở tab <b>3. Trắc nghiệm</b>, rồi học tiếp <b>Bài 3</b> (bắt đầu có thử thách tự chấm!).</div>`,
+    lab: {
+      intro: 'Thực hành cấu trúc lệnh – tùy chọn và 3 phím tăng tốc (Tab, ↑, Ctrl+C):',
+      steps: [
+        { cmd: 'ls -l', label: 'Xem danh sách chi tiết (quyền hạn, dung lượng, ngày sửa).', check: function (sh, h) { return h.some(function (x) { return /\bls\s+-[a-z]*l/.test(x); }); } },
+        { cmd: 'ls -la', label: 'Hiện thêm cả file ẩn bắt đầu bằng dấu chấm (.cauhinh).', check: function (sh, h) { return h.some(function (x) { return /\bls\s+-(la|al)\b/.test(x) || (/\bls\b/.test(x) && /-l/.test(x) && /-a/.test(x)); }); } },
+        { cmd: 'cat ghichu.txt', label: 'Gõ "cat gh" rồi nhấn phím Tab để máy tự điền tên file.', check: function (sh, h) { return h.some(function (x) { return /\bcat\s+ghichu\.txt/.test(x); }); } },
+        { cmd: 'man cp', label: 'Mở sổ tay tra cứu nhanh của một lệnh (hoặc thử ls --help, type cd).', check: function (sh, h) { return h.some(function (x) { return /\b(man\s+\S+|\S+\s+--help|type\s+\S+)/.test(x); }); } }
+      ]
+    },
     quiz: [
       { q: 'Trong câu lệnh "ls -la /etc", thành phần nào là TÙY CHỌN (Option / Flag) và thành phần nào là ĐỐI SỐ (Argument)?', o: ['"ls" là tùy chọn, "-la" là đối số', '"-la" là tùy chọn (thay đổi chế độ hiển thị), còn "/etc" là đối số (thư mục cần liệt kê)', '"/etc" là tùy chọn, "-la" là tên lệnh', 'Cả "-la" và "/etc" đều là tên lệnh'], a: 1, why: 'Tùy chọn bắt đầu bằng dấu gạch ngang (-la) để đổi chế độ chạy của lệnh ls; còn /etc là đối số chỉ định đối tượng mà lệnh ls cần liệt kê.' },
       { q: 'Khi bạn gõ "ls -l" thay vì chỉ gõ "ls", tùy chọn "-l" (long) thay đổi kết quả như thế nào?', o: ['Xóa toàn bộ các file trong thư mục', 'Chỉ hiện các file ẩn bắt đầu bằng dấu chấm', 'Hiển thị dạng danh sách chi tiết từng dòng (gồm quyền hạn, chủ sở hữu, dung lượng, ngày giờ)', 'Sắp xếp các file theo thứ tự ngẫu nhiên'], a: 2, why: '-l là viết tắt của "long format" (định dạng dài/chi tiết), giúp hiển thị đầy đủ quyền hạn (rwx), chủ sở hữu, kích thước và thời gian sửa đổi của từng mục.' },
@@ -253,20 +248,19 @@ hocvien@linux-lab:~$</code></pre>
 
 <div class="tip"><b>Tư duy "Bản đồ":</b> Trước khi gõ bất kỳ lệnh nào tác động lên file, hãy tạo phản xạ tự hỏi 2 câu: <b>(1) Mình đang đứng ở đâu? (<code>pwd</code>)</b> và <b>(2) File mình cần nằm ở đâu so với chỗ mình đứng?</b> 90% lỗi <code>No such file or directory</code> của người mới là do đứng ở thư mục A nhưng lại gõ đường dẫn tương đối của thư mục B!</div>
 
-<h3>4. Thực hành ngay tại chỗ</h3>
-<p>Gõ lần lượt vào Terminal bên dưới (nhớ dùng phím <kbd>Tab</kbd> khi gõ chữ <code>Doc</code> hoặc <code>bao</code> nhé):</p>
-<ol>
-<li><code>pwd</code> → xem vị trí hiện tại.</li>
-<li><code>ls -la</code> → xem toàn bộ file (cả file ẩn <code>.cauhinh</code>).</li>
-<li><code>cd Documents</code> → đi vào thư mục <code>Documents</code> (chú ý dấu nhắc đổi thành <code>~/Documents$</code>).</li>
-<li><code>cat baocao.txt</code> → đọc nội dung file báo cáo.</li>
-<li><code>cd ..</code> → lùi ra lại thư mục nhà <code>/home/hocvien</code>.</li>
-</ol>
-<div class="mini-term" data-id="t-thumuc"></div>
-
 <div class="tip"><b>🧭 Bước tiếp theo sau Bài 3:</b>
-<br>1. Làm <b>8 câu trắc nghiệm</b> ngay bên dưới để nắm chắc đường dẫn tuyệt đối/tương đối.
-<br>2. <b>Bắt buộc thực hành chấm điểm:</b> Bấm vào <a href="#/practice/dieu-huong">🎯 Thử thách 1: Điều hướng & khám phá</a> để hệ thống tự động kiểm tra kỹ năng di chuyển và đọc file của bạn!</div>`,
+<br>1. Sang tab <b>2. Terminal gõ thử</b> để luyện đi vào <code>Documents</code>, đọc file rồi quay ra bằng <code>cd ..</code>.
+<br>2. Làm <b>8 câu trắc nghiệm</b> ở tab <b>3. Trắc nghiệm</b>, rồi chinh phục <a href="#/practice/dieu-huong">🎯 Thử thách 1: Điều hướng</a>!</div>`,
+    lab: {
+      intro: 'Luyện 3 lệnh định vị pwd, ls, cd và thao tác với đường dẫn tương đối:',
+      steps: [
+        { cmd: 'pwd', label: 'Kiểm tra vị trí hiện tại (/home/hocvien).', check: function (sh, h) { return h.some(function (x) { return /\bpwd\b/.test(x); }); } },
+        { cmd: 'ls -la', label: 'Xem mọi thư mục và file ẩn (.cauhinh) xung quanh.', check: function (sh, h) { return h.some(function (x) { return /\bls\b.*-.*a/.test(x); }); } },
+        { cmd: 'cd Documents', label: 'Bước vào thư mục Documents (dấu nhắc đổi thành ~/Documents$).', check: function (sh, h) { return h.some(function (x) { return /\bcd\s+Documents/.test(x); }); } },
+        { cmd: 'cat baocao.txt', label: 'Đọc nội dung file baocao.txt bên trong Documents.', check: function (sh, h) { return h.some(function (x) { return /\bcat\s+.*baocao\.txt/.test(x); }); } },
+        { cmd: 'cd ..', label: 'Lùi lên 1 cấp để quay về /home/hocvien.', check: function (sh) { return sh.cwd === '/home/hocvien'; } }
+      ]
+    },
     quiz: [
       { q: 'Câu lệnh nào cho biết đường dẫn đầy đủ của thư mục mà bạn đang đứng hiện tại?', o: ['ls -l', 'cd', 'pwd', 'whoami'], a: 2, why: 'pwd (print working directory) in ra đường dẫn tuyệt đối của thư mục hiện tại.' },
       { q: 'Bạn đang đứng ở "/home/hocvien/Documents". Gõ lệnh nào dưới đây sẽ đưa bạn lùi lên 1 cấp về "/home/hocvien"?', o: ['cd .', 'cd ..', 'cd /', 'cd Documents'], a: 1, why: 'Ký hiệu ".." luôn đại diện cho thư mục cha (cấp ngay phía trên thư mục hiện tại).' },
@@ -331,14 +325,18 @@ hocvien@linux-lab:~$ rm -r du-an-sao-luu               # Xóa cả thư mục v�
 <div class="warn"><b>Linux ở dòng lệnh KHÔNG có Thùng rác (Recycle Bin)!</b> Lệnh <code>rm</code> đã chạy là dữ liệu mất vĩnh viễn.
 <br><b>Thói quen an toàn:</b> Trước khi gõ <code>rm -r ten_thu_muc</code>, hãy gõ <code>ls ten_thu_muc</code> trước để nhìn tận mắt mình sắp xóa cái gì. Tuyệt đối không chạy <code>rm -rf /</code> hay <code>rm -rf ~</code>!</div>
 
-<h3>4. Ký tự đại diện (Wildcard / Glob: <code>*</code> và <code>?</code>)</h3>
+<details class="sec-fold">
+<summary>✨ Mở rộng: Ký tự đại diện (Wildcard / Glob: * và ?)</summary>
+<div class="sec-content">
 <p>Khi muốn thao tác với hàng loạt file có tên gần giống nhau cùng lúc:</p>
 <ul>
 <li><code>*</code> (dấu sao): đại diện cho <b>bất kỳ chuỗi ký tự nào</b> (kể cả rỗng). Ví dụ: <code>ls *.txt</code> sẽ khớp với mọi file có đuôi <code>.txt</code> (<code>ghichu.txt</code>, <code>baocao.txt</code>...).</li>
 <li><code>?</code> (dấu hỏi): đại diện cho <b>đúng 1 ký tự đơn lẻ</b>. Ví dụ: <code>ls bai?.txt</code> sẽ khớp với <code>bai1.txt</code>, <code>bai2.txt</code> nhưng không khớp với <code>bai10.txt</code>.</li>
 </ul>
+</div>
+</details>
 
-<h3>5. Đường ống (Pipe <code>|</code>) và Lọc văn bản (<code>grep</code>) – Sức mạnh ghép lệnh</h3>
+<h3>4. Đường ống (Pipe <code>|</code>) và Lọc văn bản (<code>grep</code>) – Sức mạnh ghép lệnh</h3>
 <p>Ký hiệu <code>|</code> (gạch đứng, nằm trên phím Enter) gọi là <b>Pipe (Ống dẫn)</b>. Nó lấy <b>toàn bộ kết quả đầu ra của lệnh bên trái</b> bơm thẳng làm <b>đầu vào cho lệnh bên phải</b>, giống như dây chuyền lắp ráp:</p>
 <pre><code># Ví dụ thực tế: Giả sử file log.txt có hàng trăm dòng, ta chỉ muốn tìm các dòng có chữ "ERROR":
 hocvien@linux-lab:~$ grep ERROR log.txt
@@ -359,22 +357,18 @@ hocvien@linux-lab:~$ grep ERROR log.txt | wc -l
 # Lưu toàn bộ các dòng lỗi tìm được sang một file riêng tên là loi.txt:
 hocvien@linux-lab:~$ grep ERROR log.txt > loi.txt</code></pre>
 
-<h3>6. Thực hành ngay tại chỗ</h3>
-<p>Gõ thử chuỗi thao tác sau vào Terminal bên dưới:</p>
-<ol>
-<li><code>mkdir linux-lab && cd linux-lab</code> (tạo thư mục rồi bước vào luôn).</li>
-<li><code>echo "ERROR: mat ket noi" > test.log</code> rồi <code>echo "INFO: binh thuong" >> test.log</code>.</li>
-<li><code>cat test.log</code> → xem cả 2 dòng vừa tạo.</li>
-<li><code>grep ERROR test.log | wc -l</code> → lọc dòng lỗi và đếm số dòng.</li>
-</ol>
-<div class="mini-term" data-id="t-taptin"></div>
-
 <div class="tip"><b>🧭 Bước tiếp theo sau Bài 4:</b>
-<br>1. Làm <b>8 câu trắc nghiệm</b> ngay bên dưới.
-<br>2. <b>Thực hành chấm điểm (3 thử thách gắn liền với Bài 4):</b>
-<br>&nbsp;&nbsp;• <a href="#/practice/tao-file">🎯 Thử thách 2: Tạo – sao chép – đổi tên</a>
-<br>&nbsp;&nbsp;• <a href="#/practice/don-dep">🎯 Thử thách 3: Dọn dẹp thư mục</a> (phân biệt <code>rmdir</code> và <code>rm -r</code>)
-<br>&nbsp;&nbsp;• <a href="#/practice/loc-log">🎯 Thử thách 5: Săn lỗi trong log</a> (luyện <code>grep</code>, <code>|</code>, <code>wc -l</code>, <code>&gt;</code>)</div>`,
+<br>1. Sang tab <b>2. Terminal gõ thử</b> để tự tạo file log và lọc bằng <code>grep ... | wc -l</code>.
+<br>2. Làm <b>8 câu trắc nghiệm</b> ở tab <b>3. Trắc nghiệm</b>, rồi chinh phục 3 thử thách: <a href="#/practice/tao-file">Tạo – sao chép</a>, <a href="#/practice/don-dep">Dọn dẹp</a>, <a href="#/practice/loc-log">Săn lỗi trong log</a>.</div>`,
+    lab: {
+      intro: 'Tạo thư mục thực hành, ghi nối dữ liệu vào file log và dùng pipe lọc dòng lỗi:',
+      steps: [
+        { cmd: 'mkdir linux-lab && cd linux-lab', label: 'Tạo thư mục linux-lab và bước vào trong.', check: function (sh) { return sh.cwd === '/home/hocvien/linux-lab'; } },
+        { cmd: 'echo "ERROR: mat ket noi" > test.log', label: 'Tạo file test.log với dòng lỗi đầu tiên (dùng >).', check: function (sh) { var x = sh.readFile('/home/hocvien/linux-lab/test.log'); return x != null && /ERROR/.test(x); } },
+        { cmd: 'echo "INFO: binh thuong" >> test.log', label: 'Ghi nối thêm dòng INFO bằng >> (không làm mất dòng ERROR cũ!).', check: function (sh) { var x = sh.readFile('/home/hocvien/linux-lab/test.log'); return x != null && /ERROR/.test(x) && /INFO/.test(x); } },
+        { cmd: 'grep ERROR test.log | wc -l', label: 'Lọc các dòng ERROR rồi đếm số dòng bằng pipe | wc -l.', check: function (sh, h) { return h.some(function (x) { return /grep\s+.*ERROR.*\|.*wc/.test(x); }); } }
+      ]
+    },
     quiz: [
       { q: 'Để ĐỔI TÊN tập tin "nhap.txt" thành "chinh-thuc.txt" trong cùng thư mục, bạn dùng lệnh nào?', o: ['rename nhap.txt chinh-thuc.txt', 'cp nhap.txt chinh-thuc.txt', 'mv nhap.txt chinh-thuc.txt', 'touch nhap.txt chinh-thuc.txt'], a: 2, why: 'Trên Linux, lệnh mv (move) vừa dùng để di chuyển file sang thư mục khác, vừa dùng để đổi tên file khi đứng cùng thư mục.' },
       { q: 'Sự khác biệt sống còn giữa hai toán tử chuyển hướng ">" và ">>" là gì?', o: ['Không có sự khác biệt nào', '">" xóa sạch nội dung cũ để ghi đè, còn ">>" giữ nguyên nội dung cũ và nối thêm vào cuối file', '">" nối thêm vào cuối file, còn ">>" ghi đè', '">>" chỉ dùng được cho thư mục'], a: 1, why: 'Một mũi tên (>) sẽ ghi đè toàn bộ tập tin; hai mũi tên (>>) sẽ ghi nối tiếp vào dòng cuối cùng.' },
@@ -441,6 +435,9 @@ chmod a+r thongbao.txt  # Cho phép tất cả mọi người (a = all = ugo) đ
 # • r-x = 4 + 0 + 1 = 5 (đọc + chạy/đi vào, không sửa)
 # • r-- = 4 + 0 + 0 = 4 (chỉ đọc)
 # • --- = 0 + 0 + 0 = 0 (cấm hoàn toàn)</code></pre>
+<details class="sec-fold">
+<summary>📋 Bảng tra nhanh các con số chmod thường gặp nhất (644, 755, 600, 700)</summary>
+<div class="sec-content">
 <table>
 <tr><th>Lệnh mẫu</th><th>Tương ứng chữ</th><th>Giải thích từng số</th><th>Khi nào sử dụng trong thực tế?</th></tr>
 <tr><td><code>chmod 644 file.txt</code></td><td><code>-rw-r--r--</code></td><td>u=6 (rw-), g=4 (r--), o=4 (r--)</td><td>File văn bản, trang web tĩnh thông thường (chủ sửa được, người khác chỉ đọc).</td></tr>
@@ -448,6 +445,8 @@ chmod a+r thongbao.txt  # Cho phép tất cả mọi người (a = all = ugo) đ
 <tr><td><code>chmod 600 bimat.txt</code></td><td><code>-rw-------</code></td><td>u=6 (rw-), g=0 (---), o=0 (---)</td><td>File mật khẩu, khóa riêng tư SSH (<code>id_ed25519</code>) – chỉ mình chủ sở hữu đọc/ghi.</td></tr>
 <tr><td><code>chmod 700 ho-so</code></td><td><code>drwx------</code></td><td>u=7 (rwx), g=0 (---), o=0 (---)</td><td>Thư mục riêng tư – chỉ chủ sở hữu mới được <code>cd</code> vào và xem bên trong.</td></tr>
 </table>
+</div>
+</details>
 <div class="warn"><b>Tuyệt đối tránh thói quen xấu <code>chmod 777</code>:</b> Khi gặp lỗi <code>Permission denied</code>, đừng bao giờ "chữa cháy" bằng <code>chmod 777</code> (cho phép cả thế giới sửa/xóa file của bạn). Hãy kiểm tra bằng <code>ls -l</code> xem thiếu quyền gì rồi cấp đúng quyền đó (ví dụ <code>644</code>, <code>755</code> hoặc <code>700</code>).</div>
 
 <h3>4. Quyền quản trị <code>sudo</code> và quản lý tài khoản</h3>
@@ -458,18 +457,18 @@ sudo usermod -aG wheel an           # Thêm (-a = append) user 'an' vào nhóm q
 sudo chown an:lophoc baocao.txt     # Đổi chủ sở hữu thành 'an' và nhóm sở hữu thành 'lophoc'</code></pre>
 <div class="warn">Khi thêm người dùng vào nhóm phụ bằng <code>usermod</code>, <b>luôn phải có chữ <code>-a</code> đi kèm <code>-G</code> (<code>usermod -aG</code>)</b>. Nếu chỉ viết <code>usermod -G wheel an</code> (thiếu <code>-a</code>), người đó sẽ bị xóa khỏi tất cả các nhóm phụ cũ!</div>
 
-<h3>5. Thực hành ngay tại chỗ (Trải nghiệm lỗi Permission denied và cách mở khóa)</h3>
-<p>Trong Terminal bên dưới, mình đã tạo sẵn thư mục <code>ho-so</code> bị khóa sạch quyền (<code>d---------</code>, tức <code>000</code>). Hãy gõ thử:</p>
-<ol>
-<li><code>ls -l</code> → nhìn dòng <code>ho-so</code> có quyền <code>d---------</code> và <code>script.sh</code>.</li>
-<li><code>cd ho-so</code> → xem hệ thống báo lỗi <code>Permission denied</code> vì thư mục thiếu quyền <code>x</code>!</li>
-<li><code>chmod 700 ho-so && cd ho-so && ls</code> → cấp lại quyền <code>rwx------</code> cho chủ sở hữu, bước vào trong và xem file <code>luong.txt</code>!</li>
-</ol>
-<div class="mini-term" data-id="t-quyen"></div>
-
 <div class="tip"><b>🧭 Bước tiếp theo sau Bài 5:</b>
-<br>1. Làm <b>8 câu trắc nghiệm</b> ngay bên dưới.
-<br>2. <b>Thực hành chấm điểm:</b> Vào <a href="#/practice/phan-quyen">🎯 Thử thách 4: Phân quyền đúng chỗ</a> để tự tay cấp quyền cho <code>script.sh</code>, khóa riêng tư <code>bimat.txt</code> và mở khóa thư mục <code>ho-so</code>.</div>`,
+<br>1. Sang tab <b>2. Terminal gõ thử</b> để trải nghiệm trực tiếp lỗi <code>Permission denied</code> trên thư mục khóa <code>000</code> và mở khóa bằng <code>chmod 700</code>.
+<br>2. Làm <b>8 câu trắc nghiệm</b> ở tab <b>3. Trắc nghiệm</b>, rồi làm <a href="#/practice/phan-quyen">🎯 Thử thách 4: Phân quyền đúng chỗ</a>.</div>`,
+    lab: {
+      intro: 'Trong thư mục hiện tại có thư mục "ho-so" đang bị khóa quyền 000 (d---------). Hãy thử tự chạm vào lỗi Permission denied rồi mở khóa nó:',
+      steps: [
+        { cmd: 'ls -l', label: 'Quan sát chuỗi quyền d--------- của thư mục ho-so và file script.sh.', check: function (sh, h) { return h.some(function (x) { return /\bls\b.*-.*l/.test(x); }); } },
+        { cmd: 'cd ho-so', label: 'Thử đi vào ho-so để tận mắt thấy lỗi Permission denied (thiếu quyền x).', check: function (sh, h) { return h.some(function (x) { return /\bcd\s+ho-so/.test(x); }); } },
+        { cmd: 'chmod 700 ho-so', label: 'Cấp lại quyền rwx------ (700) cho thư mục ho-so.', check: function (sh) { var n = sh.node('/home/hocvien/ho-so'); return !!n && ((n.mode >> 6) & 7) === 7; } },
+        { cmd: 'cd ho-so && ls', label: 'Bước vào trong ho-so và liệt kê xem file gì nằm bên trong (luong.txt).', check: function (sh) { return sh.cwd === '/home/hocvien/ho-so'; } }
+      ]
+    },
     quiz: [
       { q: 'Khi chạy "ls -l", bạn thấy chuỗi quyền "-rwxr-xr--". Ba ký tự ở giữa ("r-x") quy định quyền hạn cho đối tượng nào?', o: ['Chủ sở hữu tập tin (User)', 'Những người cùng nhóm sở hữu (Group)', 'Tất cả những người dùng khác (Others)', 'Chỉ riêng tài khoản root'], a: 1, why: 'Sau ký tự đầu tiên chỉ loại file (-/d), 9 ký tự tiếp theo chia làm 3 cụm: 3 ký tự đầu cho User (rwx), 3 ký tự giữa cho Group (r-x), và 3 ký tự cuối cho Others (r--).' },
       { q: 'Lệnh "chmod 644 baocao.txt" sẽ thiết lập quyền hạn nào dưới đây?', o: ['rwxr-xr-x', 'rw-r--r--', 'rwx------', 'rw-rw-r--'], a: 1, why: '6 = 4(r) + 2(w) = rw-; 4 = 4(r) = r--. Do đó 644 tương ứng với rw-r--r--.' },
@@ -529,13 +528,17 @@ hocvien@linux-lab:~$ ping -c 4 google.com</code></pre>
 #   -l (listening): chỉ hiện các cổng đang mở lắng nghe
 #   -n (numeric): hiện số hiệu cổng (22, 80, 443) thay vì đổi thành chữ</code></pre>
 
-<h3>3. Cấu hình mạng & tên máy trên họ Red Hat (CentOS / Rocky / Alma)</h3>
+<details class="sec-fold">
+<summary>🖥️ Mở rộng: Cấu hình mạng &amp; tên máy trên họ Red Hat (hostnamectl, nmcli)</summary>
+<div class="sec-content">
 <pre><code>hostnamectl                                # Xem tên máy (hostname) và phiên bản hệ điều hành
 sudo hostnamectl set-hostname may-chu-01   # Đổi tên máy thành may-chu-01
 nmcli device status                        # Xem trạng thái các card mạng bằng NetworkManager
 nmcli connection show                      # Xem danh sách cấu hình kết nối mạng</code></pre>
+</div>
+</details>
 
-<h3>4. SSH – Điều khiển máy chủ từ xa & Đăng nhập bằng cặp khóa (SSH Key)</h3>
+<h3>3. SSH – Điều khiển máy chủ từ xa & Đăng nhập bằng cặp khóa (SSH Key)</h3>
 <p>Trong công việc thực tế, máy chủ Linux đặt ở trung tâm dữ liệu không có màn hình. Bạn ngồi ở laptop cá nhân và dùng lệnh <code>ssh</code> để mở Terminal của máy chủ từ xa:</p>
 <pre><code># 1. Đăng nhập từ xa bằng mật khẩu (cú pháp: ssh ten_user@dia_chi_ip)
 ssh hocvien@192.168.1.50
@@ -554,18 +557,19 @@ ssh-copy-id hocvien@192.168.1.50
 scp baocao.txt hocvien@192.168.1.50:/home/hocvien/</code></pre>
 <div class="warn"><b>Cẩn thận khi sửa cấu hình SSH (<code>/etc/ssh/sshd_config</code>):</b> Trước khi tắt đăng nhập bằng mật khẩu (<code>PasswordAuthentication no</code>) và khởi động lại <code>sshd</code>, hãy <b>giữ nguyên cửa sổ SSH hiện tại đừng đóng</b>, đồng thời mở một cửa sổ Terminal thứ hai đăng nhập thử. Nếu cấu hình sai, bạn vẫn còn cửa sổ đầu tiên để sửa lại, tránh tự khóa mình ở ngoài máy chủ!</div>
 
-<h3>5. Thực hành ngay tại chỗ (Mô phỏng kiểm tra mạng)</h3>
-<p>Gõ thử lần lượt vào khung Terminal bên dưới:</p>
-<ol>
-<li><code>ip a</code> → tìm xem địa chỉ IP của card mạng <code>eth0</code> trong máy mô phỏng này là bao nhiêu.</li>
-<li><code>ip route</code> → tìm xem địa chỉ Gateway (<code>default via ...</code>) là số nào.</li>
-<li><code>ping -c 2 8.8.8.8</code> và <code>ping -c 2 google.com</code> → đọc thông số <code>0% packet loss</code>.</li>
-</ol>
-<div class="mini-term" data-id="t-mang"></div>
-
 <div class="tip"><b>🧭 Bước tiếp theo sau Bài 6:</b>
-<br>1. Làm <b>8 câu trắc nghiệm</b> ngay bên dưới.
-<br>2. Mở mục <a href="#/problems">🧰 Cẩm nang xử lý sự cố</a> (xem tình huống <i>"Không SSH vào được máy chủ"</i> để thấy cách áp dụng thực tế).</div>`,
+<br>1. Sang tab <b>2. Terminal gõ thử</b> để tự kiểm tra <code>ip a</code>, <code>ip route</code>, <code>ping</code> và <code>ss -tuln</code>.
+<br>2. Làm <b>8 câu trắc nghiệm</b> ở tab <b>3. Trắc nghiệm</b>, rồi xem thêm <a href="#/problems">🧰 Cẩm nang xử lý sự cố</a> (mục Mất mạng / SSH).</div>`,
+    lab: {
+      intro: 'Thực hành quy trình kiểm tra mạng từ trong ra ngoài và xem cổng dịch vụ đang lắng nghe:',
+      steps: [
+        { cmd: 'ip a', label: 'Xem địa chỉ IP của card mạng eth0 (192.168.1.50).', check: function (sh, h) { return h.some(function (x) { return /\bip\s+a/.test(x); }); } },
+        { cmd: 'ip route', label: 'Tìm địa chỉ cổng mạng mặc định (default gateway).', check: function (sh, h) { return h.some(function (x) { return /\bip\s+r/.test(x); }); } },
+        { cmd: 'ping -c 2 8.8.8.8', label: 'Kiểm tra kết nối Internet bằng IP (nhớ thêm -c 2).', check: function (sh, h) { return h.some(function (x) { return /\bping\b.*8\.8\.8\.8/.test(x); }); } },
+        { cmd: 'ping -c 2 google.com', label: 'Kiểm tra phân giải tên miền (DNS) bằng tên miền.', check: function (sh, h) { return h.some(function (x) { return /\bping\b.*google\.com/.test(x); }); } },
+        { cmd: 'ss -tuln', label: 'Xem các cổng mạng (port 22, 80) đang mở lắng nghe.', check: function (sh, h) { return h.some(function (x) { return /\bss\b/.test(x); }); } }
+      ]
+    },
     quiz: [
       { q: 'Khi kiểm tra mạng, bạn gõ "ping -c 4 8.8.8.8" thì thành công (0% packet loss), nhưng gõ "ping -c 4 google.com" lại báo lỗi không phân giải được tên miền. Nguyên nhân nằm ở đâu?', o: ['Đứt dây mạng hoặc hỏng card mạng', 'Lỗi cấu hình DNS (máy không dịch được tên miền chữ sang địa chỉ IP)', 'Máy chủ bị đầy ổ cứng', 'Bị sai quyền hạn trên thư mục /home'], a: 1, why: 'Ping tới được 8.8.8.8 chứng tỏ kết nối mạng ra Internet đã thông suốt; việc không ping được tên miền google.com chỉ ra lỗi ở khâu phân giải tên miền (DNS).' },
       { q: 'Tại sao trên Linux khi dùng lệnh ping kiểm tra nhanh, người ta thường thêm tùy chọn "-c 4" (ví dụ: ping -c 4 8.8.8.8)?', o: ['Để tăng tốc độ mạng lên 4 lần', 'Để chỉ gửi đúng 4 gói tin rồi tự dừng lại (vì mặc định ping trên Linux sẽ chạy liên tục cho đến khi bấm Ctrl+C)', 'Để ping cùng lúc 4 máy chủ khác nhau', 'Để dùng giao thức IPv4'], a: 1, why: 'Khác với Windows (mặc định ping 4 lần rồi dừng), lệnh ping trên Linux chạy liên tục vô hạn nếu không có tùy chọn -c (count).' },
@@ -628,7 +632,10 @@ systemctl is-active nginx                    # Trả về gọn 1 chữ: "active
 <tr><td><code>kill 1234</code><br><code>kill -9 1234</code></td><td>Gửi tín hiệu dừng cho tiến trình có <b>PID = 1234</b></td><td><code>kill 1234</code> (tín hiệu 15) nhắc chương trình tự lưu dữ liệu rồi đóng lịch sự; chỉ khi bị treo cứng không tắt mới dùng <code>kill -9 1234</code> (cưỡng chế tắt ngay).</td></tr>
 </table>
 
-<h3>4. Lập lịch tự động với <code>cron</code> (<code>crontab -e</code>)</h3>
+<details class="sec-fold">
+<summary>⏰ Mở rộng: Lập lịch tự động với cron (crontab -e) &amp; Đọc log bằng journalctl</summary>
+<div class="sec-content">
+<h4>4. Lập lịch tự động với <code>cron</code></h4>
 <pre><code># Mỗi dòng trong crontab gồm 5 dấu sao chỉ thời gian + câu lệnh cần chạy:
 # ┌───────────── phút (0 - 59)
 # │ ┌─────────── giờ (0 - 23)
@@ -637,29 +644,28 @@ systemctl is-active nginx                    # Trả về gọn 1 chữ: "active
 # │ │ │ │ ┌───── thứ trong tuần (0 - 6, Chủ nhật = 0)
 # * * * * *  /duong/dan/tuyet/doi/script.sh
 
-*/5 * * * *  /home/hocvien/check.sh >> /home/hocvien/check.log 2>&1   # Chạy lặp lại mỗi 5 phút một lần
+*/5 * * * *  /home/hocvien/check.sh >> /home/hocvien/check.log 2>&1   # Lặp lại mỗi 5 phút
 0   2 * * *  /home/hocvien/backup.sh                                  # Chạy đúng 02:00 sáng mỗi ngày</code></pre>
 
-<h3>5. Đọc nhật ký dịch vụ bằng <code>journalctl</code> – Kỹ năng "Thám tử"</h3>
+<h4>5. Đọc nhật ký dịch vụ bằng <code>journalctl</code> – Kỹ năng "Thám tử"</h4>
 <pre><code>journalctl -u nginx -n 50     # Xem 50 dòng log mới nhất (-n 50) của riêng dịch vụ (-u = unit) nginx
-journalctl -u nginx -f        # Theo dõi log nhảy trực tiếp theo thời gian thực (-f = follow, bấm Ctrl+C để thoát)
-journalctl -p err -b          # Chỉ lọc các dòng mức độ LỖI (-p err) tính từ lần khởi động máy gần nhất (-b = boot)</code></pre>
-
-<h3>6. Thực hành chẩn đoán ngay tại chỗ!</h3>
-<p>Trong Terminal bên dưới, dịch vụ web <code>nginx</code> đang bị dừng đột ngột! Hãy thực hành quy trình 4 bước của người quản trị hệ thống:</p>
-<ol>
-<li>Gõ <code>systemctl status nginx</code> → bạn sẽ thấy dòng <code>Active: inactive (dead)</code>.</li>
-<li>Gõ <code>journalctl -u nginx</code> → đọc dòng log cuối xem chuyện gì đã xảy ra.</li>
-<li>Gõ thử <code>systemctl start nginx</code> (không có <code>sudo</code>) → thấy báo lỗi thiếu quyền quản trị; sau đó gõ đúng: <code>sudo systemctl start nginx</code>.</li>
-<li>Gõ lại <code>systemctl status nginx</code> và <code>pgrep -l nginx</code> → thấy dịch vụ đã <code>active (running)</code>!</li>
-<li>Gõ thêm <code>df -h</code>, <code>du -sh *</code>, <code>free -h</code> để làm quen cách đọc thông số đĩa và RAM.</li>
-</ol>
-<div class="mini-term" data-id="t-vanhanh"></div>
+journalctl -u nginx -f        # Theo dõi log nhảy trực tiếp theo thời gian thực (-f = follow, bấm Ctrl+C thoát)
+journalctl -p err -b          # Chỉ lọc các dòng mức độ LỖI (-p err) từ lần khởi động gần nhất (-b)</code></pre>
+</div>
+</details>
 
 <div class="tip"><b>🧭 Bước tiếp theo sau Bài 7:</b>
-<br>1. Làm <b>8 câu trắc nghiệm</b> ngay bên dưới.
-<br>2. <b>Thực hành chấm điểm:</b> Vào <a href="#/practice/cuu-dich-vu">🎯 Thử thách 7: Chẩn đoán & cứu dịch vụ web</a> để tự tay cứu dịch vụ <code>nginx</code> và được chấm tự động!
-<br>3. Đọc thêm bài <a href="#/reading/dich-vu">👓 Phòng đọc code: Kiểm tra dịch vụ & tự khởi động lại</a> và <a href="#/reading/cron">👓 Đọc hiểu dòng lịch cron</a>.</div>`,
+<br>1. Sang tab <b>2. Terminal gõ thử</b> để chẩn đoán và bật lại dịch vụ <code>nginx</code> đang bị dừng!
+<br>2. Làm <b>8 câu trắc nghiệm</b> ở tab <b>3. Trắc nghiệm</b>, rồi làm <a href="#/practice/cuu-dich-vu">🎯 Thử thách 7: Chẩn đoán & cứu dịch vụ web</a> và đọc <a href="#/reading/dich-vu">👓 Đọc code 4</a>, <a href="#/reading/cron">👓 Đọc code 6</a>.</div>`,
+    lab: {
+      intro: 'Dịch vụ web nginx trong máy mô phỏng đang bị dừng đột ngột! Hãy thực hiện đúng quy trình 4 bước của người quản trị:',
+      steps: [
+        { cmd: 'systemctl status nginx', label: 'Kiểm tra triệu chứng (bạn sẽ thấy Active: inactive (dead)).', check: function (sh, h) { return h.some(function (x) { return /systemctl\s+status\s+nginx/.test(x); }); } },
+        { cmd: 'journalctl -u nginx', label: 'Đọc nhật ký log của dịch vụ nginx.', check: function (sh, h) { return h.some(function (x) { return /journalctl.*-u\s+nginx/.test(x); }); } },
+        { cmd: 'sudo systemctl start nginx', label: 'Khởi động lại dịch vụ nginx bằng quyền quản trị sudo.', check: function (sh) { return !!(sh.services.nginx && sh.services.nginx.active); } },
+        { cmd: 'df -h', label: 'Kiểm tra dung lượng đĩa (df -h) và RAM khả dụng (free -h).', check: function (sh, h) { return h.some(function (x) { return /\b(df|free)\b/.test(x); }); } }
+      ]
+    },
     quiz: [
       { q: 'Sự khác biệt giữa hai lệnh "sudo systemctl start nginx" và "sudo systemctl enable nginx" là gì?', o: ['Hai lệnh hoàn toàn giống nhau', '"start" bật dịch vụ chạy ngay lúc này, còn "enable" đăng ký để dịch vụ tự động chạy mỗi khi máy chủ khởi động (boot)', '"enable" dùng để cài đặt nginx, còn "start" dùng để gỡ bỏ', '"start" không cần quyền sudo'], a: 1, why: 'start tác động lên trạng thái chạy hiện tại; enable cấu hình tự khởi động cùng hệ thống khi bật máy. Dùng "enable --now" để làm cả hai cùng lúc.' },
       { q: 'Khi kiểm tra bộ nhớ RAM bằng lệnh "free -h", bạn nên nhìn vào cột nào để biết dung lượng RAM thực tế sẵn sàng cấp cho các ứng dụng mới?', o: ['Cột free', 'Cột available', 'Cột shared', 'Cột Swap'], a: 1, why: 'Linux thường mượn RAM nhàn rỗi để làm bộ nhớ đệm (buff/cache) giúp tăng tốc đọc đĩa và sẽ trả lại ngay khi ứng dụng cần; do đó cột "available" mới phản ánh đúng lượng RAM thực sự khả dụng.' },
@@ -737,7 +743,9 @@ for f in *.txt; do
     echo "Đang xử lý file: $f"
 done</code></pre>
 
-<h3>5. Tìm kiếm (<code>find</code>) và Đóng gói nén sao lưu (<code>tar</code>)</h3>
+<details class="sec-fold" open>
+<summary>📦 5. Tìm kiếm (find) và Đóng gói nén sao lưu (tar)</summary>
+<div class="sec-content">
 <p>Trong các script tự động hóa và sao lưu thực tế, bộ đôi <code>find</code> và <code>tar</code> luôn đi cùng nhau:</p>
 <pre><code># 1. Lệnh find: Tìm file/thư mục xuyên suốt mọi thư mục con
 # Cú pháp: find [thư_mục_bắt_đầu] -name "[mẫu_tên]"
@@ -752,20 +760,20 @@ find /etc -name "*.conf"          # Tìm mọi file cấu hình .conf nằm tron
 tar -czf backup.tar.gz Documents  # Nén toàn bộ thư mục Documents thành file backup.tar.gz
 tar -tzf backup.tar.gz            # Xem danh sách các file nằm bên trong gói mà không cần giải nén
 tar -xzf backup.tar.gz            # Giải nén gói backup.tar.gz ra lại</code></pre>
-
-<h3>6. Thực hành ngay tại chỗ: Ghép lệnh, Tìm kiếm & Nén sao lưu</h3>
-<p>Gõ thử lần lượt vào khung Terminal bên dưới:</p>
-<ol>
-<li><code>find . -name "*.txt"</code> → tìm toàn bộ các file <code>.txt</code> đang có trong thư mục nhà và các thư mục con.</li>
-<li><code>mkdir -p backup && tar -czf backup/doc.tar.gz Documents</code> → tạo thư mục <code>backup</code> và nén <code>Documents</code> vào <code>backup/doc.tar.gz</code>.</li>
-<li><code>tar -tzf backup/doc.tar.gz</code> → kiểm tra xem bên trong file nén vừa tạo có <code>Documents/baocao.txt</code> chưa!</li>
-</ol>
-<div class="mini-term" data-id="t-script"></div>
+</div>
+</details>
 
 <div class="tip"><b>🧭 Bước tiếp theo sau Bài 8 (Hoàn thiện toàn khóa!):</b>
-<br>1. Làm <b>8 câu trắc nghiệm</b> ngay bên dưới.
-<br>2. <b>Thực hành chấm điểm:</b> Vào <a href="#/practice/tim-nen">🎯 Thử thách 6: Tìm kiếm & đóng gói sao lưu</a> (dùng <code>find</code> và <code>tar -czf</code>).
-<br>3. <b>Luyện đọc hiểu code thực tế:</b> Vào <a href="#/reading">👓 Phòng đọc code</a> để luyện đọc toàn bộ 8 kịch bản bash thực tế (kể cả code do AI viết) và tích vào <a href="#/final">🎯 Checklist cuối khóa</a>!</div>`,
+<br>1. Sang tab <b>2. Terminal gõ thử</b> để thực hành <code>find</code>, <code>&amp;&amp;</code> và <code>tar -czf/-tzf</code>.
+<br>2. Làm <b>8 câu trắc nghiệm</b> ở tab <b>3. Trắc nghiệm</b>, sau đó chinh phục <a href="#/practice/tim-nen">🎯 Thử thách 6: Tìm kiếm & đóng gói sao lưu</a>, hoàn thành <a href="#/reading">👓 8 bài Phòng đọc code</a> và <a href="#/final">🎯 Checklist cuối khóa</a>!</div>`,
+    lab: {
+      intro: 'Thực hành ghép lệnh điều kiện &&, tìm kiếm đệ quy với find và đóng gói nén bằng tar:',
+      steps: [
+        { cmd: 'find . -name "*.txt"', label: 'Tìm toàn bộ các file .txt từ thư mục hiện tại trở xuống.', check: function (sh, h) { return h.some(function (x) { return /\bfind\b.*-name/.test(x); }); } },
+        { cmd: 'mkdir -p backup && tar -czf backup/doc.tar.gz Documents', label: 'Tạo thư mục backup rồi đóng gói nén Documents thành backup/doc.tar.gz.', check: function (sh) { return sh.exists('/home/hocvien/backup/doc.tar.gz'); } },
+        { cmd: 'tar -tzf backup/doc.tar.gz', label: 'Kiểm tra danh sách các file nằm bên trong file nén vừa tạo.', check: function (sh, h) { return h.some(function (x) { return /\btar\b.*-.*t.*doc\.tar\.gz/.test(x); }); } }
+      ]
+    },
     quiz: [
       { q: 'Dòng "#!/bin/bash" đặt ở dòng đầu tiên của một file script được gọi là gì và có tác dụng gì?', o: ['Chỉ là dòng ghi chú trang trí, không có tác dụng gì', 'Gọi là Shebang – chỉ định cho hệ điều hành dùng trình thông dịch /bin/bash để thực thi script đó', 'Dùng để xóa màn hình trước khi chạy script', 'Dùng để cấp quyền root tự động cho script'], a: 1, why: 'Ký hiệu #! ở dòng đầu tiên gọi là Shebang, báo cho hệ điều hành biết trình thông dịch nào (/bin/bash, /usr/bin/python3...) sẽ được gọi để chạy file.' },
       { q: 'Trong Bash script, cách gán giá trị cho biến nào dưới đây là ĐÚNG cú pháp?', o: ['ten = "An" (có dấu cách quanh dấu =)', 'ten="An" (viết liền, KHÔNG có dấu cách quanh dấu =)', '$ten="An"', 'set ten = "An"'], a: 1, why: 'Trong Bash, phép gán biến bắt buộc không được có khoảng trắng xung quanh dấu "=". Nếu viết "ten = An", Bash sẽ hiểu "ten" là tên một câu lệnh cần chạy và báo lỗi command not found.' },

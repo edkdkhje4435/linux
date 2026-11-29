@@ -9,20 +9,20 @@ Mở `index.html` bằng trình duyệt (double-click) là chạy được.
 Hoặc chạy server cục bộ (nếu có Python): `python -m http.server 8080` rồi mở <http://localhost:8080>.
 
 ## Tính năng
-- **8 bài học** (khái niệm → terminal → thư mục → tập tin → phân quyền → mạng/SSH → vận hành → shell script) kèm terminal thực hành ngay trong bài
-- **Quiz cuối bài**, tự chấm & giải thích từng câu
+- **8 bài học** (khái niệm → terminal → thư mục → tập tin → phân quyền → mạng/SSH → vận hành → shell script), mỗi bài chia gọn 3 tab (Lý thuyết, Terminal thực hành chia đôi màn hình tự chấm từng bước, Trắc nghiệm 8 câu)
+- **Quiz cuối bài** (tổng 64 câu), tự chấm, giải thích từng câu & cho phép làm lại
 - **Terminal mô phỏng trên trình duyệt** an toàn:
   - Hỗ trợ lệnh tập tin/thư mục (`pwd`, `ls`, `cd`, `mkdir`, `rmdir`, `touch`, `cat`, `echo`, `cp`, `mv`, `rm`, `chmod`, `head`, `tail`, `wc`, `grep`, `sort`)
   - Kiểm tra quyền `r`, `w`, `x` thực tế trên cả **file** và **thư mục** (ví dụ thiếu quyền `x` trên thư mục sẽ báo `Permission denied` khi `cd`)
-  - Hỗ trợ ghép chuỗi lệnh `&&`, `||`, `;`, đường ống `|`, chuyển hướng `>`, `>>`, ký tự đại diện `*`, `?`, phím `Tab` tự điền và `↑`/`↓` lịch sử lệnh
-  - Hỗ trợ nhóm lệnh tìm kiếm, nén và chẩn đoán vận hành cơ bản (`find`, `tar -czf/-tzf/-xzf`, `df -h`, `du -sh`, `free -h`, `ps aux`, `pgrep`, `systemctl`, `journalctl`, `sudo`, `ip a`, `ping`)
+  - Hỗ trợ ghép chuỗi lệnh `&&`, `||`, `;`, đường ống `|`, chuyển hướng `>`, `>>`, `2>/dev/null`, `2>&1`, biến (`$?`, `$HOME`, `$USER`, `$PWD`, biến tùy chỉnh, `$1`/`$#`), thế lệnh `$(lệnh)`, tính số học `$((...))`, chú thích `#`, chạy script đơn giản (`bash` / `./script.sh`), ký tự đại diện `*`, `?`, phím `Tab` tự điền và `↑`/`↓` lịch sử lệnh
+  - Hỗ trợ nhóm lệnh tìm kiếm, nén và chẩn đoán vận hành cơ bản (`find`, `tar -czf/-tzf/-xzf`, `df -h`, `du -sh`, `free -h`, `ps aux`, `pgrep`, `systemctl`, `journalctl`, `sudo`, `ip a`, `ss -tuln`, `hostnamectl`, `ping`)
 - **7 thử thách thực hành** được chấm theo **trạng thái thực tế** (điều hướng, tạo/sao chép, dọn dẹp, phân quyền file & thư mục, lọc log, tìm & nén sao lưu `find` + `tar`, chẩn đoán & cứu dịch vụ `nginx`)
 - **Phòng đọc code (8 bài)**: đọc hiểu script, one-liner, cron và các chuỗi lệnh do AI sinh ra (`set -e`, `&&`, `||`, `[ -f "$f" ] || continue`, `pgrep`, `find` + `tar`)
 - **Cẩm nang xử lý sự cố cơ bản** (7 tình huống thực tế) & **Checklist cuối khóa** (12 mục tiêu đầu ra)
-- **Tìm kiếm toàn trang (Global Search)** xuyên suốt bài học, bảng tra lệnh, thử thách, phòng đọc code và cẩm nang sự cố
+- **Tìm kiếm toàn trang (Global Search)** hỗ trợ gõ tiếng Việt không dấu, xuyên suốt bài học, bảng tra lệnh, thử thách, phòng đọc code, cẩm nang sự cố và video
 - **Sao lưu / Khôi phục tiến độ học tập** bằng mã JSON để mang sang máy hoặc trình duyệt khác
 - **20 video YouTube đã kiểm chứng** (tiếng Việt & tiếng Anh, kèm thông tin thời lượng, kênh, lượt xem)
-- **Tra cứu lệnh (~58 lệnh)**, trang tư duy học, trang hướng dẫn đăng web & API AI
+- **Tra cứu lệnh (~60 lệnh, phân biệt rõ lệnh gõ thử được trên web vs máy thật)**, trang tư duy học, trang hướng dẫn đăng web & API AI
 - **Gia sư AI tùy chọn** (Gemini API, lưu khóa cục bộ trên trình duyệt, tự động dò và chuyển sang mô hình dự phòng khi quá tải)
 
 ## Cấu trúc

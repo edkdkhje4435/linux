@@ -69,13 +69,69 @@
     return s;
   }
 
+  function readSubst(line, start) {
+    var j = start + 2, depth = 1, iq = null;
+    while (j < line.length && depth > 0) {
+      var ch = line[j];
+      if (iq) {
+        if (ch === iq) iq = null;
+      } else {
+        if (ch === "'" || ch === '"') iq = ch;
+        else if (ch === '(') depth++;
+        else if (ch === ')') depth--;
+      }
+      j++;
+    }
+    return { end: j, closed: depth === 0 };
+  }
+
   function tokenize(line) {
-    var toks = [], cur = '', has = false, quoted = false, q = null;
-    function push() { if (has) { toks.push({ t: 'w', v: cur, quoted: quoted }); } cur = ''; has = false; quoted = false; }
+    var toks = [], parts = [], cur = '', has = false, q = null;
+    function flushPart() {
+      if (cur || q) { parts.push({ v: cur, qtype: q }); cur = ''; }
+    }
+    function push() {
+      if (has) {
+        flushPart();
+        var full = parts.map(function (p) { return p.v; }).join('');
+        var anyQuoted = parts.some(function (p) { return !!p.qtype; });
+        var firstQ = (parts[0] && parts[0].qtype) || null;
+        toks.push({ t: 'w', v: full, parts: parts, quoted: anyQuoted, qtype: firstQ });
+      }
+      parts = []; cur = ''; has = false;
+    }
     for (var i = 0; i < line.length; i++) {
       var c = line[i];
-      if (q) { if (c === q) { q = null; } else { cur += c; } continue; }
-      if (c === '"' || c === "'") { q = c; has = true; quoted = true; continue; }
+      if (q) {
+        if (q === '"' && c === '\\' && (line[i + 1] === '"' || line[i + 1] === '\\')) {
+          cur += line[i + 1];
+          i++;
+          continue;
+        }
+        if (q === '"' && c === '$' && line[i + 1] === '(') {
+          var subQ = readSubst(line, i);
+          if (!subQ.closed) return { error: 'unexpected EOF while looking for matching `)\'' };
+          cur += line.slice(i, subQ.end);
+          i = subQ.end - 1;
+          continue;
+        }
+        if (c === q) { flushPart(); q = null; }
+        else { cur += c; }
+        continue;
+      }
+      if (c === '#' && !has) { break; }
+      if (c === '$' && line[i + 1] === '(') {
+        var subU = readSubst(line, i);
+        if (!subU.closed) return { error: 'unexpected EOF while looking for matching `)\'' };
+        cur += line.slice(i, subU.end);
+        i = subU.end - 1;
+        has = true;
+        continue;
+      }
+      if (c === '"' || c === "'") {
+        if (cur) { parts.push({ v: cur, qtype: null }); cur = ''; }
+        q = c; has = true; continue;
+      }
       if (c === ' ' || c === '\t') { push(); continue; }
       if (c === ';') { push(); toks.push({ t: 'sep', v: ';' }); continue; }
       if (c === '&' && line[i + 1] === '&') { push(); toks.push({ t: 'sep', v: '&&' }); i++; continue; }
@@ -86,8 +142,8 @@
         continue;
       }
       if (c === '2' && line[i + 1] === '>' && !has) {
-        if (line.slice(i, i + 4) === '2>&1') { i += 3; continue; }
-        if (line.slice(i, i + 12) === '2>/dev/null') { i += 10; continue; }
+        if (line.slice(i, i + 4) === '2>&1') { toks.push({ t: 'op', v: '2>&1' }); i += 3; continue; }
+        if (line.slice(i, i + 11) === '2>/dev/null') { toks.push({ t: 'op', v: '2>/dev/null' }); i += 10; continue; }
       }
       if (c === '>') {
         push();
@@ -110,6 +166,12 @@
     this.host = opts.host || 'linux-lab';
     this.services = opts.services ? deepClone(opts.services) : defaultServices();
     this.asRoot = false;
+    this.history = [];
+    this.lastCode = 0;
+    this.vars = Object.create(null);
+    this._scriptArgs = null;
+    this._scriptName = null;
+    this._subDepth = 0;
   }
 
   Shell.defaultTree = defaultTree;
@@ -170,6 +232,132 @@
     return this.user + '@' + this.host + ':' + d + '$ ';
   };
   P.readFile = function (path) { var n = this.get(this.abs(path)); return n && n.type === 'file' ? n.content : null; };
+  P.readUserFile = function (path, cmdName) {
+    var a = this.abs(path);
+    if (!this.canTraverse(a)) return { err: cmdName + ': ' + path + ': Permission denied\n' };
+    var n = this.get(a);
+    if (!n) return { err: cmdName + ': ' + path + ': No such file or directory\n' };
+    if (n.type === 'dir') return { err: cmdName + ': ' + path + ': Is a directory\n' };
+    if (!this.canRead(n)) return { err: cmdName + ': ' + path + ': Permission denied\n' };
+    return { content: n.content };
+  };
+  P.getVar = function (k) {
+    if (k === '?') return String(this.lastCode);
+    if (k === 'HOME') return Object.prototype.hasOwnProperty.call(this.vars, 'HOME') ? this.vars.HOME : this.home;
+    if (k === 'USER') return this.asRoot ? 'root' : (Object.prototype.hasOwnProperty.call(this.vars, 'USER') ? this.vars.USER : this.user);
+    if (k === 'PWD') return this.cwd;
+    if (k === '#') return String(this._scriptArgs ? this._scriptArgs.length : 0);
+    if (k === '@' || k === '*') return (this._scriptArgs || []).join(' ');
+    if (k === '0') return this._scriptName || 'bash';
+    if (/^\d+$/.test(k)) {
+      var idx = parseInt(k, 10) - 1;
+      return (this._scriptArgs && idx >= 0 && idx < this._scriptArgs.length) ? this._scriptArgs[idx] : '';
+    }
+    return Object.prototype.hasOwnProperty.call(this.vars, k) ? this.vars[k] : '';
+  };
+
+  P.evalArith = function (expr) {
+    var self = this;
+    var s = expr.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*|\d+)\}|\$([A-Za-z_][A-Za-z0-9_]*|\d+)|([A-Za-z_][A-Za-z0-9_]*)/g, function (m, b, d, bare) {
+      var raw = self.getVar(b || d || bare);
+      return /^-?\d+$/.test(raw.trim()) ? raw.trim() : '0';
+    });
+    var pos = 0;
+    function skip() { while (pos < s.length && /\s/.test(s[pos])) pos++; }
+    function parseExpr() {
+      var v = parseTerm();
+      while (true) {
+        skip();
+        if (s[pos] === '+') { pos++; v += parseTerm(); }
+        else if (s[pos] === '-') { pos++; v -= parseTerm(); }
+        else break;
+      }
+      return v;
+    }
+    function parseTerm() {
+      var v = parseFactor();
+      while (true) {
+        skip();
+        if (s[pos] === '*') { pos++; v *= parseFactor(); }
+        else if (s[pos] === '/') { pos++; var d = parseFactor(); v = d ? Math.trunc(v / d) : 0; }
+        else if (s[pos] === '%') { pos++; var m = parseFactor(); v = m ? (v % m) : 0; }
+        else break;
+      }
+      return v;
+    }
+    function parseFactor() {
+      skip();
+      if (s[pos] === '+') { pos++; return parseFactor(); }
+      if (s[pos] === '-') { pos++; return -parseFactor(); }
+      if (s[pos] === '(') {
+        pos++;
+        var v = parseExpr();
+        skip();
+        if (s[pos] === ')') pos++;
+        return v;
+      }
+      var m = /^\d+/.exec(s.slice(pos));
+      if (m) { pos += m[0].length; return parseInt(m[0], 10); }
+      return 0;
+    }
+    return String(parseExpr());
+  };
+
+  P.expandVars = function (s) {
+    var out = '';
+    for (var i = 0; i < s.length; i++) {
+      if (s[i] !== '$') { out += s[i]; continue; }
+      var nxt = s[i + 1];
+      if (nxt === '(') {
+        var sub = readSubst(s, i);
+        if (!sub.closed) { out += s.slice(i); break; }
+        if (s[i + 2] === '(' && s[sub.end - 2] === ')') {
+          out += this.evalArith(s.slice(i + 3, sub.end - 2));
+        } else {
+          var inner = s.slice(i + 2, sub.end - 1);
+          if (this._subDepth < 5) {
+            this._subDepth++;
+            try {
+              var sr = this.run(inner, { noHistory: true });
+              out += (sr.out || '').replace(/\n+$/, '');
+            } finally {
+              this._subDepth--;
+            }
+          }
+        }
+        i = sub.end - 1;
+        continue;
+      }
+      if (nxt === '{') {
+        var close = s.indexOf('}', i + 2);
+        if (close > i + 2) {
+          out += this.getVar(s.slice(i + 2, close));
+          i = close;
+          continue;
+        }
+      }
+      if (nxt === '?' || nxt === '#' || nxt === '@' || nxt === '*' || (nxt >= '0' && nxt <= '9')) {
+        out += this.getVar(nxt);
+        i++;
+        continue;
+      }
+      if (nxt && /[A-Za-z_]/.test(nxt)) {
+        var m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(s.slice(i + 1));
+        out += this.getVar(m[0]);
+        i += m[0].length;
+        continue;
+      }
+      out += '$';
+    }
+    return out;
+  };
+  P.expandToken = function (t) {
+    var self = this;
+    if (t.parts && t.parts.length) {
+      return t.parts.map(function (p) { return p.qtype === "'" ? p.v : self.expandVars(p.v); }).join('');
+    }
+    return t.qtype === "'" ? t.v : this.expandVars(t.v);
+  };
   P.exists = function (path) { return !!this.get(this.abs(path)); };
   P.node = function (path) { return this.get(this.abs(path)); };
 
@@ -179,8 +367,10 @@
     var i = arg.lastIndexOf('/');
     var dpart = i >= 0 ? arg.slice(0, i + 1) : '';
     var pat = i >= 0 ? arg.slice(i + 1) : arg;
-    var dn = this.get(this.abs(dpart || '.'));
-    if (!dn || dn.type !== 'dir' || !this.canRead(dn)) return [arg];
+    var dAbs = this.abs(dpart || '.');
+    if (!this.canTraverse(dAbs)) return [arg];
+    var dn = this.get(dAbs);
+    if (!dn || dn.type !== 'dir' || !this.canRead(dn) || !this.canExec(dn)) return [arg];
     var re = new RegExp('^' + pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
     var out = Object.keys(dn.children).sort().filter(function (n) {
       return re.test(n) && (n[0] !== '.' || pat[0] === '.');
@@ -188,11 +378,54 @@
     return out.length ? out : [arg];
   };
 
-  P.run = function (line) {
-    line = line.trim();
-    if (!line || line[0] === '#') return { out: '', err: '', code: 0 };
+  function splitLogicalLines(src) {
+    if (src.indexOf('\n') < 0) return [src];
+    var out = [], cur = '', q = null;
+    for (var i = 0; i < src.length; i++) {
+      var c = src[i];
+      if (q) {
+        if (q === '"' && c === '\\' && (src[i + 1] === '"' || src[i + 1] === '\\')) {
+          cur += c + src[i + 1]; i++; continue;
+        }
+        if (c === q) q = null;
+        cur += c; continue;
+      }
+      if (c === '"' || c === "'") { q = c; cur += c; continue; }
+      if (c === '$' && src[i + 1] === '(') {
+        var sub = readSubst(src, i);
+        if (sub.closed) { cur += src.slice(i, sub.end); i = sub.end - 1; continue; }
+      }
+      if (c === '\r') continue;
+      if (c === '\n') { out.push(cur); cur = ''; continue; }
+      cur += c;
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
+
+  P.run = function (line, opts) {
+    var trimmed = line.trim();
+    if (!trimmed || trimmed[0] === '#') return { out: '', err: '', code: 0 };
+    var logical = splitLogicalLines(line);
+    if (logical.length > 1) {
+      if (!(opts && opts.noHistory)) this.history.push(trimmed);
+      var mOut = '', mErr = '', mCode = 0, mClear = false;
+      for (var li = 0; li < logical.length; li++) {
+        var sub = logical[li].trim();
+        if (!sub || sub[0] === '#') continue;
+        var lr = this.run(sub, { noHistory: true });
+        if (lr.clear) { mOut = ''; mErr = ''; mClear = true; }
+        mOut += lr.out || '';
+        mErr += lr.err || '';
+        mCode = lr.code || 0;
+        if (lr.exit) return { out: mOut, err: mErr, code: mCode, clear: mClear, exit: true };
+      }
+      return { out: mOut, err: mErr, code: mCode, clear: mClear };
+    }
+    line = trimmed;
+    if (!(opts && opts.noHistory)) this.history.push(line);
     var tk = tokenize(line);
-    if (tk.error) return { out: '', err: 'bash: ' + tk.error + '\n', code: 2 };
+    if (tk.error) { this.lastCode = 2; return { out: '', err: 'bash: ' + tk.error + '\n', code: 2 }; }
 
     // Tách theo ; && ||
     var chains = [], curTokens = [], lastSep = null;
@@ -207,7 +440,7 @@
     });
     if (curTokens.length || lastSep) chains.push({ sep: lastSep, toks: curTokens });
 
-    var totalOut = '', totalErr = '', lastCode = 0, didClear = false;
+    var totalOut = '', totalErr = '', lastCode = 0, didClear = false, didExit = false;
     for (var c = 0; c < chains.length; c++) {
       var item = chains[c];
       if (!item.toks.length) continue;
@@ -218,35 +451,99 @@
       totalOut += res.out || '';
       totalErr += res.err || '';
       lastCode = res.code != null ? res.code : (res.err ? 1 : 0);
+      this.lastCode = lastCode;
+      if (res.exit) { didExit = true; break; }
     }
-    return { out: totalOut, err: totalErr, code: lastCode, clear: didClear };
+    return { out: totalOut, err: totalErr, code: lastCode, clear: didClear, exit: didExit };
   };
+
+  P.execScript = function (path, requireExec, scriptArgs) {
+    this._depth = (this._depth || 0) + 1;
+    if (this._depth > 5) { this._depth--; return { out: '', err: 'bash: recursion depth exceeded\n', code: 1 }; }
+    var prevArgs = this._scriptArgs, prevName = this._scriptName;
+    this._scriptArgs = scriptArgs || [];
+    this._scriptName = path;
+    try {
+      var a = this.abs(path);
+      if (!this.canTraverse(a)) return { out: '', err: 'bash: ' + path + ': Permission denied\n', code: 126 };
+      var n = this.get(a);
+      if (!n) return { out: '', err: 'bash: ' + path + ': No such file or directory\n', code: 127 };
+      if (n.type === 'dir') return { out: '', err: 'bash: ' + path + ': Is a directory\n', code: 126 };
+      if (!this.canRead(n) || (requireExec && !this.canExec(n))) {
+        return { out: '', err: 'bash: ' + path + ': Permission denied\n', code: 126 };
+      }
+      var out = '', err = '', code = 0, didClear = false;
+      var rawLines = n.content.split(/\r?\n/);
+      for (var i = 0; i < rawLines.length; i++) {
+        var s = rawLines[i].trim();
+        if (!s || s[0] === '#') continue;
+        var res = this.run(s, { noHistory: true });
+        if (res.clear) { out = ''; err = ''; didClear = true; }
+        out += res.out || '';
+        err += res.err || '';
+        code = res.code || 0;
+        if (res.exit) break;
+      }
+      return { out: out, err: err, code: code, clear: didClear };
+    } finally {
+      this._scriptArgs = prevArgs;
+      this._scriptName = prevName;
+      this._depth--;
+    }
+  };
+
+  function isAssignTok(t) {
+    return t && t.t === 'w' && t.parts && t.parts.length && !t.parts[0].qtype && /^[A-Za-z_][A-Za-z0-9_]*=/.test(t.parts[0].v);
+  }
 
   P.runPipeline = function (toks) {
     var segs = [[]];
     toks.forEach(function (t) { if (t.t === 'op' && t.v === '|') segs.push([]); else segs[segs.length - 1].push(t); });
     var stdin = null, errAll = '', out = '', code = 0;
     for (var s = 0; s < segs.length; s++) {
-      var seg = segs[s], words = [], redir = null;
+      var seg = segs[s], words = [], redir = null, errNull = false, mergeErr = false;
+      if (seg.length && seg.every(isAssignTok)) {
+        for (var ai = 0; ai < seg.length; ai++) {
+          var av = this.expandToken(seg[ai]), eq = av.indexOf('=');
+          this.vars[av.slice(0, eq)] = av.slice(eq + 1);
+        }
+        out = ''; code = 0; stdin = ''; continue;
+      }
       for (var i = 0; i < seg.length; i++) {
         var t = seg[i];
         if (t.t === 'op') {
+          if (t.v === '2>/dev/null') { errNull = true; continue; }
+          if (t.v === '2>&1') { mergeErr = true; continue; }
           var nxt = seg[i + 1];
           if (!nxt || nxt.t !== 'w') return { out: '', err: "bash: syntax error near unexpected token `newline'\n", code: 2 };
-          redir = { mode: t.v, path: nxt.v }; i++;
-        } else if (t.quoted) { words.push(t.v); } else { Array.prototype.push.apply(words, this.glob(t.v)); }
+          var rpath = this.expandToken(nxt);
+          redir = { mode: t.v, path: rpath }; i++;
+        } else {
+          var val = this.expandToken(t);
+          if (t.quoted) words.push(val);
+          else Array.prototype.push.apply(words, this.glob(val));
+        }
       }
       if (!words.length) return { out: '', err: "bash: syntax error near unexpected token `|'\n", code: 2 };
       var name = words[0], args = words.slice(1);
       var fn = this.cmds[name];
       var r;
-      if (!fn) r = { out: '', err: name + ': command not found\n', code: 127 };
-      else if (args.indexOf('--help') >= 0 && name !== 'echo') r = this.cmds.man.call(this, [name]);
-      else r = fn.call(this, args, stdin) || { out: '' };
-      errAll += r.err || '';
+      if (fn) {
+        if (args.indexOf('--help') >= 0 && name !== 'echo' && name !== '[' && name !== 'test') r = this.cmds.man.call(this, [name]);
+        else r = fn.call(this, args, stdin) || { out: '' };
+      } else if (name.indexOf('/') >= 0) {
+        r = this.execScript(name, true, args);
+      } else {
+        r = { out: '', err: name + ': command not found\n', code: 127 };
+      }
+      var segErr = r.err || '';
       out = r.out || '';
-      code = r.code != null ? r.code : (r.err ? 1 : 0);
+      code = r.code != null ? r.code : (segErr ? 1 : 0);
+      if (errNull) segErr = '';
+      else if (mergeErr && segErr) { out += segErr; segErr = ''; }
+      errAll += segErr;
       if (r.clear) return { out: '', err: errAll, clear: true, code: 0 };
+      if (r.exit) return { out: out, err: errAll, code: code, exit: true };
       if (redir) {
         if (redir.path === '/dev/null') { out = ''; }
         else {
@@ -311,7 +608,7 @@
     },
     date: function (a) {
       if (a[0] && a[0][0] === '+') {
-        var s = a[0].slice(1).replace('%Y', '2026').replace('%m', '11').replace('%d', '02').replace('%H', '12').replace('%M', '00');
+        var s = a[0].slice(1).replace(/%Y/g, '2026').replace(/%m/g, '11').replace(/%d/g, '02').replace(/%H/g, '12').replace(/%M/g, '00').replace(/%S/g, '00');
         return { out: s + '\n' };
       }
       return { out: 'Mon Nov  2 12:00:00 +07 2026\n' };
@@ -321,7 +618,7 @@
     echo: function (a) { return { out: a.join(' ') + '\n' }; },
     type: function (a) {
       if (!a.length) return { err: 'usage: type name\n', code: 1 };
-      var builtins = ['cd', 'pwd', 'echo', 'type', 'help', 'true', 'false'];
+      var builtins = ['cd', 'pwd', 'echo', 'type', 'help', 'true', 'false', 'test', '[', 'exit'];
       var out = '', err = '', self = this;
       a.forEach(function (n) {
         if (builtins.indexOf(n) >= 0) out += n + ' is a shell builtin\n';
@@ -332,6 +629,57 @@
     },
     true: function () { return { out: '', code: 0 }; },
     false: function () { return { out: '', code: 1 }; },
+    exit: function (a) {
+      var code = a.length && /^\d+$/.test(a[0]) ? (parseInt(a[0], 10) & 255) : this.lastCode;
+      return { out: '', code: code, exit: true };
+    },
+    test: function (a) {
+      var self = this;
+      function evalExpr(expr) {
+        if (!expr.length) return false;
+        if (expr[0] === '!') { var sub = evalExpr(expr.slice(1)); return sub === null ? null : !sub; }
+        if (expr.length === 1) return expr[0].length > 0;
+        if (expr.length === 2) {
+          var op = expr[0], v = expr[1];
+          if (op === '-z') return v.length === 0;
+          if (op === '-n') return v.length > 0;
+          var ab = self.abs(v);
+          var n = self.canTraverse(ab) ? self.get(ab) : null;
+          if (!n) return false;
+          if (op === '-e') return true;
+          if (op === '-f') return n.type === 'file';
+          if (op === '-d') return n.type === 'dir';
+          if (op === '-r') return self.canRead(n);
+          if (op === '-w') return self.canWrite(n);
+          if (op === '-x') return self.canExec(n);
+          if (op === '-s') return n.type === 'file' && n.content.length > 0;
+          return null;
+        }
+        if (expr.length === 3) {
+          var l = expr[0], bop = expr[1], r = expr[2];
+          if (bop === '=' || bop === '==') return l === r;
+          if (bop === '!=') return l !== r;
+          var li = parseInt(l, 10), ri = parseInt(r, 10);
+          if (/^-?\d+$/.test(l) && /^-?\d+$/.test(r)) {
+            if (bop === '-eq') return li === ri;
+            if (bop === '-ne') return li !== ri;
+            if (bop === '-gt') return li > ri;
+            if (bop === '-ge') return li >= ri;
+            if (bop === '-lt') return li < ri;
+            if (bop === '-le') return li <= ri;
+          }
+          return null;
+        }
+        return null;
+      }
+      var res = evalExpr(a);
+      if (res === null) return { err: 'bash: test: invalid expression\n', code: 2 };
+      return { out: '', code: res ? 0 : 1 };
+    },
+    '[': function (a) {
+      if (!a.length || a[a.length - 1] !== ']') return { err: "bash: [: missing `]'\n", code: 2 };
+      return this.cmds.test.call(this, a.slice(0, -1));
+    },
 
     sudo: function (args, stdin) {
       if (!args.length) return { err: 'usage: sudo command [args...]\n', code: 1 };
@@ -392,14 +740,21 @@
       if (!o.a.length) return { err: 'mkdir: missing operand\n' };
       o.a.forEach(function (p) {
         var ab = self.abs(p), sp = self.split(ab), pd = self.get(sp.dir);
+        if (!self.canTraverse(ab)) { err += "mkdir: cannot create directory '" + p + "': Permission denied\n"; return; }
         if (self.get(ab)) { if (!o.f.p) err += "mkdir: cannot create directory '" + p + "': File exists\n"; return; }
         if (!pd) {
           if (!o.f.p) { err += "mkdir: cannot create directory '" + p + "': No such file or directory\n"; return; }
-          var cur = self.root;
-          ab.slice(1).split('/').forEach(function (s) {
-            if (!cur.children[s]) cur.children[s] = dir();
-            cur = cur.children[s];
-          });
+          var cur = self.root, segs = ab.slice(1).split('/');
+          for (var si = 0; si < segs.length; si++) {
+            var seg = segs[si];
+            if (cur.type !== 'dir') { err += "mkdir: cannot create directory '" + p + "': Not a directory\n"; return; }
+            if (!cur.children[seg]) {
+              if (!self.canWrite(cur) || !self.canExec(cur)) { err += "mkdir: cannot create directory '" + p + "': Permission denied\n"; return; }
+              cur.children[seg] = dir();
+            }
+            cur = cur.children[seg];
+          }
+          if (cur.type !== 'dir') err += "mkdir: cannot create directory '" + p + "': Not a directory\n";
           return;
         }
         if (pd.type !== 'dir') { err += "mkdir: cannot create directory '" + p + "': Not a directory\n"; return; }
@@ -412,7 +767,9 @@
     rmdir: function (args) {
       var err = '', self = this;
       args.forEach(function (p) {
-        var ab = self.abs(p), n = self.get(ab);
+        var ab = self.abs(p);
+        if (!self.canTraverse(ab)) { err += "rmdir: failed to remove '" + p + "': Permission denied\n"; return; }
+        var n = self.get(ab);
         if (!n) { err += "rmdir: failed to remove '" + p + "': No such file or directory\n"; return; }
         if (n.type !== 'dir') { err += "rmdir: failed to remove '" + p + "': Not a directory\n"; return; }
         if (Object.keys(n.children).length) { err += "rmdir: failed to remove '" + p + "': Directory not empty\n"; return; }
@@ -428,6 +785,7 @@
       if (!args.length) return { err: 'touch: missing file operand\n' };
       args.forEach(function (p) {
         var ab = self.abs(p), sp = self.split(ab), pd = self.get(sp.dir);
+        if (!self.canTraverse(ab)) { err += "touch: cannot touch '" + p + "': Permission denied\n"; return; }
         if (!pd || pd.type !== 'dir') { err += "touch: cannot touch '" + p + "': No such file or directory\n"; return; }
         if (!self.canWrite(pd) || !self.canExec(pd)) { err += "touch: cannot touch '" + p + "': Permission denied\n"; return; }
         if (!pd.children[sp.name]) pd.children[sp.name] = file('');
@@ -454,17 +812,27 @@
       var o = opts(args), a = o.a, self = this;
       if (a.length < 2) return { err: 'cp: missing destination file operand\n' };
       var dst = a[a.length - 1], srcs = a.slice(0, -1), err = '';
-      var dAbs = this.abs(dst), dn = this.get(dAbs);
+      var dAbs = this.abs(dst), dn = this.canTraverse(dAbs) ? this.get(dAbs) : null;
+      if (!this.canTraverse(dAbs)) return { err: "cp: cannot stat '" + dst + "': Permission denied\n" };
       if (srcs.length > 1 && !(dn && dn.type === 'dir')) return { err: "cp: target '" + dst + "' is not a directory\n" };
       srcs.forEach(function (s) {
-        var sAbs = self.abs(s), sn = self.get(sAbs);
+        var sAbs = self.abs(s);
+        if (!self.canTraverse(sAbs)) { err += "cp: cannot stat '" + s + "': Permission denied\n"; return; }
+        var sn = self.get(sAbs);
         if (!sn) { err += "cp: cannot stat '" + s + "': No such file or directory\n"; return; }
         if (sn.type === 'dir' && !(o.f.r || o.f.R)) { err += "cp: -r not specified; omitting directory '" + s + "'\n"; return; }
         if (!self.canRead(sn)) { err += "cp: cannot open '" + s + "' for reading: Permission denied\n"; return; }
         var target;
-        if (dn && dn.type === 'dir') { dn.children[self.split(sAbs).name] = copyNode(sn); return; }
+        if (dn && dn.type === 'dir') {
+          if (!self.canWrite(dn) || !self.canExec(dn)) { err += "cp: cannot create '" + dst + "': Permission denied\n"; return; }
+          var dstName = self.split(sAbs).name, exChild = dn.children[dstName];
+          if (exChild && exChild.type !== sn.type) { err += "cp: cannot overwrite '" + dst + '/' + dstName + "' with different type\n"; return; }
+          dn.children[dstName] = copyNode(sn); return;
+        }
+        if (dn && sn.type === 'dir') { err += "cp: cannot overwrite non-directory '" + dst + "' with directory '" + s + "'\n"; return; }
         var sp = self.split(dAbs), pd = self.get(sp.dir);
         if (!pd || pd.type !== 'dir') { err += "cp: cannot create regular file '" + dst + "': No such file or directory\n"; return; }
+        if (!self.canWrite(pd) || !self.canExec(pd)) { err += "cp: cannot create regular file '" + dst + "': Permission denied\n"; return; }
         target = copyNode(sn); pd.children[sp.name] = target;
       });
       return { err: err };
@@ -474,21 +842,29 @@
       var a = opts(args).a, self = this;
       if (a.length < 2) return { err: 'mv: missing destination file operand\n' };
       var dst = a[a.length - 1], srcs = a.slice(0, -1), err = '';
-      var dAbs = this.abs(dst), dn = this.get(dAbs);
+      var dAbs = this.abs(dst);
+      if (!this.canTraverse(dAbs)) return { err: "mv: cannot stat '" + dst + "': Permission denied\n" };
+      var dn = this.get(dAbs);
       if (srcs.length > 1 && !(dn && dn.type === 'dir')) return { err: "mv: target '" + dst + "' is not a directory\n" };
       srcs.forEach(function (s) {
-        var sAbs = self.abs(s), sn = self.get(sAbs);
+        var sAbs = self.abs(s);
+        if (!self.canTraverse(sAbs)) { err += "mv: cannot stat '" + s + "': Permission denied\n"; return; }
+        var sn = self.get(sAbs);
         if (!sn) { err += "mv: cannot stat '" + s + "': No such file or directory\n"; return; }
         if (sAbs === '/' || (dAbs + '/').indexOf(sAbs + '/') === 0 && dAbs !== sAbs && sn.type === 'dir') { err += "mv: cannot move '" + s + "' to a subdirectory of itself\n"; return; }
-        var ssp = self.split(sAbs);
+        var ssp = self.split(sAbs), srcParent = self.get(ssp.dir);
+        if (!self.canWrite(srcParent) || !self.canExec(srcParent)) { err += "mv: cannot move '" + s + "': Permission denied\n"; return; }
         var tp, tn;
         if (dn && dn.type === 'dir') { tp = dn; tn = ssp.name; }
         else {
+          if (dn && sn.type === 'dir') { err += "mv: cannot overwrite non-directory '" + dst + "' with directory '" + s + "'\n"; return; }
           var dsp = self.split(dAbs); tp = self.get(dsp.dir); tn = dsp.name;
           if (!tp || tp.type !== 'dir') { err += "mv: cannot move '" + s + "' to '" + dst + "': No such file or directory\n"; return; }
         }
-        if (tp === self.get(ssp.dir) && tn === ssp.name) return;
-        delete self.get(ssp.dir).children[ssp.name];
+        if (tp.children[tn] && tp.children[tn].type !== sn.type) { err += "mv: cannot overwrite '" + dst + "' with different type\n"; return; }
+        if (!self.canWrite(tp) || !self.canExec(tp)) { err += "mv: cannot move '" + s + "' to '" + dst + "': Permission denied\n"; return; }
+        if (tp === srcParent && tn === ssp.name) return;
+        delete srcParent.children[ssp.name];
         tp.children[tn] = sn;
       });
       return { err: err };
@@ -503,11 +879,12 @@
           err += "rm: it is dangerous to operate recursively on '" + p + "'\n[Mô phỏng] Trên máy thật, lệnh này có thể xóa sạch dữ liệu của bạn. Luôn kiểm tra kỹ đường dẫn trước khi nhấn Enter!\n";
           return;
         }
+        if (!self.canTraverse(ab)) { err += "rm: cannot remove '" + p + "': Permission denied\n"; return; }
         var n = self.get(ab);
         if (!n) { if (!o.f.f) err += "rm: cannot remove '" + p + "': No such file or directory\n"; return; }
         if (n.type === 'dir' && !(o.f.r || o.f.R)) { err += "rm: cannot remove '" + p + "': Is a directory\n"; return; }
         var sp = self.split(ab), pd = self.get(sp.dir);
-        if (!self.canWrite(pd)) { err += "rm: cannot remove '" + p + "': Permission denied\n"; return; }
+        if (!self.canWrite(pd) || !self.canExec(pd)) { err += "rm: cannot remove '" + p + "': Permission denied\n"; return; }
         delete pd.children[sp.name];
         if (self.cwd === ab || self.cwd.indexOf(ab + '/') === 0) self.cwd = sp.dir;
       });
@@ -553,7 +930,9 @@
         return true;
       }
       rest.slice(1).forEach(function (p) {
-        var n = self.get(self.abs(p));
+        var ab = self.abs(p);
+        if (!self.canTraverse(ab)) { err += "chmod: cannot access '" + p + "': Permission denied\n"; return; }
+        var n = self.get(ab);
         if (!n) { err += "chmod: cannot access '" + p + "': No such file or directory\n"; return; }
         if (!walk(n)) err += "chmod: invalid mode: '" + spec + "'\n";
       });
@@ -576,7 +955,8 @@
         var matchType = !typeFilter || (typeFilter === 'f' && node.type === 'file') || (typeFilter === 'd' && node.type === 'dir');
         var matchName = !re || re.test(baseName);
         if (matchType && matchName) out.push(displayPath);
-        if (node.type === 'dir' && self.canRead(node) && self.canExec(node)) {
+        if (node.type === 'dir') {
+          if (!self.canRead(node) || !self.canExec(node)) { err += "find: '" + displayPath + "': Permission denied\n"; return; }
           Object.keys(node.children).sort().forEach(function (k) {
             var childDisp = displayPath === '/' ? '/' + k : displayPath + '/' + k;
             walk(node.children[k], childDisp, k);
@@ -585,9 +965,11 @@
       }
       paths.forEach(function (p) {
         var clean = p.length > 1 ? p.replace(/\/+$/, '') : p;
-        var n = self.get(self.abs(clean));
+        var ab = self.abs(clean);
+        if (!self.canTraverse(ab)) { err += "find: '" + p + "': Permission denied\n"; return; }
+        var n = self.get(ab);
         if (!n) { err += "find: '" + p + "': No such file or directory\n"; return; }
-        var sp = self.split(self.abs(clean));
+        var sp = self.split(ab);
         walk(n, clean, sp.name || '/');
       });
       return { out: out.length ? out.join('\n') + '\n' : '', err: err };
@@ -601,6 +983,9 @@
         if (!srcs.length) return { err: 'tar: Cowardly refusing to create an empty archive\n' };
         var entries = [], err = '', out = '';
         function collect(node, rel) {
+          if (!self.canRead(node) || (node.type === 'dir' && !self.canExec(node))) {
+            err += 'tar: ' + rel + ': Cannot open: Permission denied\n'; return;
+          }
           if (o.f.v) out += rel + (node.type === 'dir' ? '/' : '') + '\n';
           if (node.type === 'file') entries.push({ path: rel, type: 'file', mode: node.mode, content: node.content });
           else {
@@ -609,8 +994,10 @@
           }
         }
         srcs.forEach(function (s) {
-          var clean = s.replace(/\/+$/, '');
-          var n = self.get(self.abs(clean));
+          var clean = s === '/' ? '/' : s.replace(/\/+$/, '');
+          var ab = self.abs(clean);
+          if (!self.canTraverse(ab)) { err += 'tar: ' + s + ': Cannot open: Permission denied\n'; return; }
+          var n = self.get(ab);
           if (!n) { err += 'tar: ' + s + ': Cannot stat: No such file or directory\n'; return; }
           collect(n, clean);
         });
@@ -619,26 +1006,34 @@
         if (w) return { err: w };
         return { out: out };
       }
-      var raw = this.readFile(archPath);
-      if (raw == null) return { err: 'tar: ' + archPath + ': Cannot open: No such file or directory\n' };
+      var raw = this.readUserFile(archPath, 'tar');
+      if (raw.err) return { err: raw.err };
       var data;
-      try { data = JSON.parse(raw); } catch (e) { data = null; }
+      try { data = JSON.parse(raw.content); } catch (e) { data = null; }
       if (!data || !data._tar) return { err: 'tar: This does not look like a tar archive\n' };
       if (o.f.t) {
         return { out: data.entries.map(function (e) { return e.path + (e.type === 'dir' ? '/' : ''); }).join('\n') + '\n' };
       }
       if (o.f.x) {
-        var xout = '';
+        var xout = '', xerr = '';
         data.entries.forEach(function (e) {
-          if (o.f.v) xout += e.path + '\n';
-          if (e.type === 'dir') self.cmds.mkdir.call(self, ['-p', e.path]);
-          else {
+          if (e.type === 'dir') {
+            var mr = self.cmds.mkdir.call(self, ['-p', e.path]);
+            if (mr && mr.err) { xerr += mr.err; return; }
+            var dn = self.get(self.abs(e.path));
+            if (dn && e.mode != null) dn.mode = e.mode;
+          } else {
             var sp = self.split(self.abs(e.path));
-            self.cmds.mkdir.call(self, ['-p', sp.dir]);
-            self.writeFile(e.path, e.content || '', false);
+            var pm = self.cmds.mkdir.call(self, ['-p', sp.dir]);
+            if (pm && pm.err) { xerr += pm.err; return; }
+            var we = self.writeFile(e.path, e.content || '', false);
+            if (we) { xerr += we; return; }
+            var fn = self.get(self.abs(e.path));
+            if (fn && e.mode != null) fn.mode = e.mode;
           }
+          if (o.f.v) xout += e.path + '\n';
         });
-        return { out: xout };
+        return { out: xout, err: xerr };
       }
       return { err: 'tar: Hãy dùng -czf (nén), -tzf (xem danh sách) hoặc -xzf (giải nén)\n' };
     },
@@ -662,6 +1057,7 @@
       }
       function walk(n, p) {
         if (n.type === 'dir') {
+          if (!self.canRead(n) || !self.canExec(n)) { err += "du: cannot read directory '" + p + "': Permission denied\n"; return; }
           Object.keys(n.children).sort().forEach(function (k) {
             var ch = n.children[k], cp = p === '.' ? './' + k : p.replace(/\/+$/, '') + '/' + k;
             if (ch.type === 'dir') walk(ch, cp);
@@ -671,7 +1067,9 @@
         out += fmt(calcSize(n), p);
       }
       paths.forEach(function (p) {
-        var n = self.get(self.abs(p));
+        var ab = self.abs(p);
+        if (!self.canTraverse(ab)) { err += "du: cannot access '" + p + "': Permission denied\n"; return; }
+        var n = self.get(ab);
         if (!n) { err += "du: cannot access '" + p + "': No such file or directory\n"; return; }
         if (o.f.s || n.type === 'file') out += fmt(calcSize(n), p);
         else walk(n, p);
@@ -762,22 +1160,26 @@
     },
 
     journalctl: function (args) {
-      var u = null, n = 20, i = 0;
+      var u = null, n = 20, pFilter = null, i = 0;
       while (i < args.length) {
         if (args[i] === '-u' && args[i + 1]) { u = args[i + 1].replace(/\.service$/, ''); i += 2; }
-        else if (args[i] === '-n' && args[i + 1]) { n = parseInt(args[i + 1], 10); i += 2; }
+        else if (args[i] === '-n' && args[i + 1]) { n = parseInt(args[i + 1], 10) || 20; i += 2; }
+        else if (args[i] === '-p' && args[i + 1]) { pFilter = args[i + 1].toLowerCase(); i += 2; }
         else i++;
       }
       var logs = [];
       if (u) {
         var sv = this.services[u];
         if (!sv) return { out: '-- No entries --\n' };
-        logs = sv.logs;
+        logs = sv.logs.slice();
       } else {
         var self = this;
         Object.keys(this.services).forEach(function (k) { logs = logs.concat(self.services[k].logs); });
       }
-      return { out: logs.slice(-n).join('\n') + '\n' };
+      if (pFilter === 'err' || pFilter === 'emerg' || pFilter === 'crit') {
+        logs = logs.filter(function (ln) { return /err|emerg|fail|stopped|denied/i.test(ln); });
+      }
+      return { out: logs.length ? logs.slice(-n).join('\n') + '\n' : '-- No entries --\n' };
     },
 
     ip: function (args) {
@@ -790,10 +1192,38 @@
       return { err: 'Usage: ip [ a | route ]\n', code: 1 };
     },
 
+    ss: function () {
+      var rows = ['Netid  State   Recv-Q  Send-Q  Local Address:Port   Peer Address:Port'];
+      if (this.services.sshd && this.services.sshd.active) rows.push('tcp    LISTEN  0       128     0.0.0.0:22           0.0.0.0:*');
+      if (this.services.nginx && this.services.nginx.active) rows.push('tcp    LISTEN  0       511     0.0.0.0:80           0.0.0.0:*');
+      return { out: rows.join('\n') + '\n' };
+    },
+
+    hostnamectl: function () {
+      var hn = (this.readFile('/etc/hostname') || this.host).trim();
+      return { out: ' Static hostname: ' + hn + '\n       Icon name: computer-vm\n  Virtualization: browser-sandbox\nOperating System: Rocky Linux 9 (Mô phỏng)\n          Kernel: Linux 6.1.0\n    Architecture: x86-64\n' };
+    },
+
     ping: function (args) {
-      var o = opts(args), host = o.a[o.a.length - 1];
+      var count = 2, rest = [], i;
+      for (i = 0; i < args.length; i++) {
+        if (args[i] === '-c' && args[i + 1]) { count = Math.max(1, Math.min(10, parseInt(args[i + 1], 10) || 2)); i++; }
+        else if (args[i][0] !== '-') rest.push(args[i]);
+      }
+      var host = rest[rest.length - 1];
       if (!host) return { err: 'ping: usage error: Destination address required\n', code: 1 };
-      return { out: 'PING ' + host + ' (8.8.8.8) 56(84) bytes of data.\n64 bytes from ' + host + ': icmp_seq=1 ttl=115 time=12.4 ms\n64 bytes from ' + host + ': icmp_seq=2 ttl=115 time=11.8 ms\n--- ' + host + ' ping statistics ---\n2 packets transmitted, 2 received, 0% packet loss\n' };
+      var ip = /^\d+\.\d+\.\d+\.\d+$/.test(host) ? host : (host === 'localhost' ? '127.0.0.1' : (host === 'google.com' ? '142.250.190.46' : '8.8.8.8'));
+      var linesOut = ['PING ' + host + ' (' + ip + ') 56(84) bytes of data.'];
+      for (i = 1; i <= count; i++) {
+        linesOut.push('64 bytes from ' + host + ' (' + ip + '): icmp_seq=' + i + ' ttl=115 time=' + (11.5 + i * 0.4).toFixed(1) + ' ms');
+      }
+      linesOut.push('--- ' + host + ' ping statistics ---');
+      linesOut.push(count + ' packets transmitted, ' + count + ' received, 0% packet loss');
+      return { out: linesOut.join('\n') + '\n' };
+    },
+
+    history: function () {
+      return { out: this.history.map(function (h, idx) { return String(idx + 1).padStart(4) + '  ' + h; }).join('\n') + (this.history.length ? '\n' : '') };
     },
 
     head: function (args, stdin) { return headTail.call(this, args, stdin, true); },
@@ -801,7 +1231,11 @@
 
     wc: function (args, stdin) {
       var o = opts(args), text = stdin, name = '';
-      if (o.a.length) { text = this.readFile(o.a[0]); name = ' ' + o.a[0]; if (text == null) return { err: 'wc: ' + o.a[0] + ': No such file or directory\n' }; }
+      if (o.a.length) {
+        var rf = this.readUserFile(o.a[0], 'wc');
+        if (rf.err) return { err: rf.err, code: 1 };
+        text = rf.content; name = ' ' + o.a[0];
+      }
       if (text == null) text = '';
       var l = (text.match(/\n/g) || []).length, w = (text.trim() ? text.trim().split(/\s+/).length : 0), c = text.length;
       if (o.f.l) return { out: l + name + '\n' };
@@ -812,31 +1246,57 @@
 
     grep: function (args, stdin) {
       var o = opts(args);
-      if (!o.a.length) return { err: 'Usage: grep [OPTION]... PATTERN [FILE]...\n' };
-      var pat = o.a[0], text = stdin;
-      if (o.a.length > 1) { text = this.readFile(o.a[1]); if (text == null) return { err: 'grep: ' + o.a[1] + ': No such file or directory\n' }; }
-      if (text == null) text = '';
-      var re;
-      try { re = new RegExp(pat, o.f.i ? 'i' : ''); } catch (e) { return { err: 'grep: Invalid regular expression\n' }; }
-      var res = [];
-      lines(text).forEach(function (ln, i) {
-        if (re.test(ln) !== !!o.f.v) res.push((o.f.n ? (i + 1) + ':' : '') + ln);
-      });
+      if (!o.a.length) return { err: 'Usage: grep [OPTION]... PATTERN [FILE]...\n', code: 2 };
+      var pat = o.a[0], files = o.a.slice(1), re;
+      try { re = new RegExp(pat, o.f.i ? 'i' : ''); } catch (e) { return { err: 'grep: Invalid regular expression\n', code: 2 }; }
+      var res = [], err = '', self = this;
+      function scan(txt, prefix) {
+        lines(txt).forEach(function (ln, i) {
+          if (re.test(ln) !== !!o.f.v) res.push(prefix + (o.f.n ? (i + 1) + ':' : '') + ln);
+        });
+      }
+      if (!files.length) {
+        scan(stdin == null ? '' : stdin, '');
+      } else {
+        files.forEach(function (f) {
+          var rf = self.readUserFile(f, 'grep');
+          if (rf.err) { err += rf.err; return; }
+          scan(rf.content, files.length > 1 ? f + ':' : '');
+        });
+      }
       var out = res.length ? res.join('\n') + '\n' : '';
       if (o.f.c) out = res.length + '\n';
-      return { out: out, code: res.length ? 0 : 1 };
+      return { out: out, err: err, code: res.length ? 0 : (err ? 2 : 1) };
     },
 
     sort: function (args, stdin) {
       var o = opts(args), text = stdin;
-      if (o.a.length) { text = this.readFile(o.a[0]); if (text == null) return { err: 'sort: cannot read: ' + o.a[0] + ': No such file or directory\n' }; }
+      if (o.a.length) {
+        var rf = this.readUserFile(o.a[0], 'sort');
+        if (rf.err) return { err: rf.err.replace(/: No such file/, ': cannot read: ' + o.a[0] + ': No such file'), code: 1 };
+        text = rf.content;
+      }
       var l = lines(text || '').sort(); if (o.f.r) l.reverse();
       return { out: l.length ? l.join('\n') + '\n' : '' };
     },
 
+    bash: function (args) {
+      if (!args.length) return { err: 'usage: bash script.sh\n', code: 1 };
+      return this.execScript(args[0], false, args.slice(1));
+    },
+    sh: function (args) { return this.cmds.bash.call(this, args); },
+
     man: function (a) {
       if (!a[0]) return { err: 'What manual page do you want?\n' };
       var d = root.CHEATSHEET && root.CHEATSHEET.filter(function (x) { return x.cmd.split(' ')[0] === a[0]; })[0];
+      var extra = {
+        help: { desc: 'Liệt kê các lệnh được hỗ trợ trong terminal mô phỏng.', ex: 'help' },
+        type: { desc: 'Cho biết tên lệnh là lệnh nội bộ shell (builtin) hay file thực thi.', ex: 'type cd' },
+        bash: { desc: 'Chạy các dòng lệnh đơn giản trong file script .sh.', ex: 'bash script.sh' },
+        true: { desc: 'Luôn trả về mã thoát thành công (0).', ex: 'true && echo ok' },
+        false: { desc: 'Luôn trả về mã thoát thất bại (1).', ex: 'false || echo fallback' }
+      };
+      if (!d && extra[a[0]]) d = extra[a[0]];
       if (!d) return { err: 'No manual entry for ' + a[0] + '\n' };
       return { out: a[0].toUpperCase() + '(1)\n\nMÔ TẢ\n    ' + d.desc + '\n\nVÍ DỤ\n    ' + d.ex + '\n\n(Đây là bản rút gọn. Trên máy thật hãy dùng: man ' + a[0] + ' hoặc ' + a[0] + ' --help)\n' };
     },
@@ -844,23 +1304,30 @@
     help: function () {
       return { out: 'Lệnh hỗ trợ trong terminal giả lập:\n' +
         '  [File & thư mục] pwd  ls  cd  mkdir  rmdir  touch  cat  echo  cp  mv  rm  find  tar\n' +
-        '  [Nội dung & lọc] head  tail  wc  grep  sort  (|  >  >>  &&  ||)\n' +
-        '  [Quyền & hệ thống] chmod  whoami  id  sudo  df  du  free  ps  pgrep  systemctl  journalctl\n' +
-        '  [Mạng & trợ giúp] ip  ping  date  uname  clear  man  help\n\n' +
+        '  [Nội dung & lọc] head  tail  wc  grep  sort  (|  >  >>  2>/dev/null  2>&1  &&  ||  ;  $?)\n' +
+        '  [Quyền & hệ thống] chmod  whoami  id  sudo  bash  df  du  free  ps  pgrep  systemctl  journalctl\n' +
+        '  [Mạng & trợ giúp] ip  ss  hostnamectl  ping  date  uname  history  clear  man  help\n\n' +
         'Lưu ý: Đây là môi trường MÔ PHỎNG trong trình duyệt để luyện lệnh an toàn.\n' +
         'Khi cần chạy gói phần mềm thật (dnf/apt/ssh), hãy mở WSL2, Máy ảo hoặc Google Cloud Shell.\n' };
     }
   };
 
   function headTail(args, stdin, isHead) {
-    var n = 10, rest = [], i;
+    var n = 10, rest = [], i, cmdName = isHead ? 'head' : 'tail';
     for (i = 0; i < args.length; i++) {
-      if (args[i] === '-n' && args[i + 1]) { n = parseInt(args[i + 1], 10); i++; }
+      if (args[i] === '-n' && args[i + 1] != null) {
+        if (!/^\d+$/.test(args[i + 1])) return { err: cmdName + ": invalid number of lines: '" + args[i + 1] + "'\n", code: 1 };
+        n = parseInt(args[i + 1], 10); i++;
+      }
       else if (/^-\d+$/.test(args[i])) n = parseInt(args[i].slice(1), 10);
       else rest.push(args[i]);
     }
     var text = stdin;
-    if (rest.length) { text = this.readFile(rest[0]); if (text == null) return { err: (isHead ? 'head' : 'tail') + ": cannot open '" + rest[0] + "' for reading: No such file or directory\n" }; }
+    if (rest.length) {
+      var rf = this.readUserFile(rest[0], cmdName);
+      if (rf.err) return { err: rf.err, code: 1 };
+      text = rf.content;
+    }
     var l = lines(text || '');
     l = isHead ? l.slice(0, n) : l.slice(Math.max(0, l.length - n));
     return { out: l.length ? l.join('\n') + '\n' : '' };
@@ -869,13 +1336,15 @@
   // Tab completion: trả về danh sách gợi ý cho từ cuối cùng
   P.complete = function (line) {
     var m = /(\S*)$/.exec(line), word = m ? m[1] : '';
-    var isFirst = line.trim() === word;
+    var beforeWord = line.slice(0, line.length - word.length).trim();
+    var isFirst = beforeWord === '' || /(?:&&|\|\||[;|])$/.test(beforeWord);
     var i = word.lastIndexOf('/'), dpart = i >= 0 ? word.slice(0, i + 1) : '', pre = i >= 0 ? word.slice(i + 1) : word;
     var cands = [];
     if (isFirst && !dpart) {
       cands = Object.keys(this.cmds).filter(function (c) { return c.indexOf(pre) === 0; });
     } else {
-      var dn = this.get(this.abs(dpart || '.'));
+      var dAbs = this.abs(dpart || '.');
+      var dn = this.canTraverse(dAbs) ? this.get(dAbs) : null;
       if (dn && dn.type === 'dir' && this.canRead(dn)) {
         cands = Object.keys(dn.children).filter(function (c) { return c.indexOf(pre) === 0 && (c[0] !== '.' || pre[0] === '.'); })
           .map(function (c) { return c + (dn.children[c].type === 'dir' ? '/' : ''); });

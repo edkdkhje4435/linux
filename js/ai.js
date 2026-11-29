@@ -7,14 +7,11 @@
   var KEY = 'lh_gemini_key', MODEL = 'lh_gemini_model', DEFAULT_MODEL = 'gemini-3.8-flash';
   var FALLBACK_MODELS = [
     'gemini-3.8-flash',
-    'gemini-3.8-flash-lite',
-    'gemini-3.8-flash-lite-preview',
-    'gemini-2.5-flash-lite',
-    'gemini-2.0-flash',
-    'gemini-2.0-flash-lite',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-flash-latest',
     'gemini-3.8-pro',
-    'gemini-2.5-pro',
-    'gemini-flash-latest'
+    'gemini-2.5-pro'
   ];
 
   var SYSTEM = [
@@ -30,14 +27,26 @@
 
   function esc(s) { return s.replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
   function md(text) {
-    var parts = text.split(/```/), out = '';
+    var parts = String(text || '').split(/```/), out = '';
     parts.forEach(function (p, i) {
-      if (i % 2) { out += '<pre><code>' + esc(p.replace(/^\w*\n/, '')) + '</code></pre>'; }
+      if (i % 2) { out += '<pre><code>' + esc(p.replace(/^[a-zA-Z0-9_+-]*\r?\n/, '')) + '</code></pre>'; }
       else {
-        out += esc(p).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+        var html = esc(p)
+          .replace(/^###\s+(.+)$/gm, '<b>$1</b>')
+          .replace(/^[*-]\s+(.+)$/gm, '• $1')
+          .replace(/`([^`]+)`/g, '<code>$1</code>')
+          .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+          .replace(/\n/g, '<br>');
+        out += html;
       }
     });
     return out;
+  }
+
+  function parseJsonSafe(r) {
+    return r.text().then(function (raw) {
+      try { return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+    });
   }
 
   function uniq(arr) {
@@ -65,7 +74,7 @@
       })
     }).then(function (r) {
       clearTimeout(timeoutId);
-      return r.json().then(function (j) {
+      return parseJsonSafe(r).then(function (j) {
         if (!r.ok) {
           var msg = (j && j.error && j.error.message) || ('HTTP ' + r.status);
           var err = new Error(msg);
@@ -73,7 +82,7 @@
           err.model = mName;
           throw err;
         }
-        var t = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts
+        var t = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts
           ? j.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join('') : '';
         if (!t) {
           var emptyErr = new Error('AI không trả về nội dung. Hãy thử diễn đạt lại.');
@@ -96,8 +105,7 @@
   function shouldFallback(err) {
     if (!err || err.noRetry) return false;
     var m = String(err.message || '').toLowerCase();
-    if (err.
-      status === 401 || err.status === 403 || /api key not valid|invalid api key|permission_denied/.test(m)) {
+    if (err.status === 401 || err.status === 403 || /api key not valid|invalid api key|permission_denied/.test(m)) {
       return false;
     }
     return err.retryable || err.status === 404 || err.status === 429 || err.status === 503 || err.status === 500 ||
@@ -110,44 +118,66 @@
     getKey: function () { return localStorage.getItem(KEY) || ''; },
     setKey: function (k) { cachedModels = null; if (k) localStorage.setItem(KEY, k.trim()); else localStorage.removeItem(KEY); },
     getModel: function () {
-      var saved = localStorage.getItem(MODEL);
-      if (!saved || saved === 'gemini-2.5-flash' || saved === 'gemini-1.5-flash') return DEFAULT_MODEL;
+      var saved = (localStorage.getItem(MODEL) || '').replace(/^models\//, '').trim();
+      if (!saved || /^gemini-(1\.[05]|2\.0|2\.5-flash)/i.test(saved)) return DEFAULT_MODEL;
       return saved;
     },
     setModel: function (m) { localStorage.setItem(MODEL, (m || DEFAULT_MODEL).replace(/^models\//, '').trim()); },
     reset: function () { history = []; },
-    listModels: function () {
+    discoverModels: function () {
       var key = AI.getKey();
-      if (!key) return Promise.resolve(FALLBACK_MODELS.slice());
-      if (cachedModels && cachedModels.length) return Promise.resolve(cachedModels.slice());
+      if (!key) return Promise.resolve({ models: FALLBACK_MODELS.slice(), live: false, error: 'Chưa có API key.' });
+      if (cachedModels && cachedModels.length) return Promise.resolve({ models: cachedModels.slice(), live: true, error: null });
+      var controller = new AbortController();
+      var timeoutId = setTimeout(function () { controller.abort(); }, 12000);
       return fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+        signal: controller.signal,
         headers: { 'x-goog-api-key': key }
-      }).then(function (r) { return r.json(); }).then(function (j) {
-        if (!j || !Array.isArray(j.models)) return FALLBACK_MODELS.slice();
-        var names = j.models.filter(function (m) {
-          var n = String(m.name || '');
-          var okMethod = Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.indexOf('generateContent') >= 0;
-          var isText = /^models\/gemini/i.test(n) && !/embedding|imagen|veo|tts|audio|vision|aqa|robotics|computer-use|learnlm/i.test(n);
-          return okMethod && isText;
-        }).map(function (m) { return m.name.replace(/^models\//, ''); });
-        // Ưu tiên dòng flash mới trước
-        names.sort(function (a, b) {
-          var sa = (/3\.8-flash$/.test(a) ? 0 : /flash/.test(a) ? 1 : 2);
-          var sb = (/3\.8-flash$/.test(b) ? 0 : /flash/.test(b) ? 1 : 2);
-          return sa - sb || b.localeCompare(a);
+      }).then(function (r) {
+        clearTimeout(timeoutId);
+        return parseJsonSafe(r).then(function (j) {
+          if (!r.ok) {
+            var msg = (j && j.error && j.error.message) || ('HTTP ' + r.status);
+            return { models: FALLBACK_MODELS.slice(), live: false, error: msg };
+          }
+          if (!j || !Array.isArray(j.models)) return { models: FALLBACK_MODELS.slice(), live: false, error: 'Phản hồi danh sách model không hợp lệ.' };
+          var names = j.models.filter(function (m) {
+            var n = String(m.name || '');
+            var okMethod = Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.indexOf('generateContent') >= 0;
+            var isText = /^models\/gemini/i.test(n) && !/embedding|imagen|veo|tts|audio|vision|aqa|robotics|computer-use|learnlm/i.test(n);
+            return okMethod && isText;
+          }).map(function (m) { return m.name.replace(/^models\//, ''); });
+          names.sort(function (a, b) {
+            var rank = function (m) {
+              if (/^gemini-3\.8-flash$/.test(m)) return 0;
+              if (/^gemini-3\.6-flash$/.test(m)) return 1;
+              if (/^gemini-3\.5-flash-lite$/.test(m)) return 2;
+              if (/flash/.test(m)) return 3;
+              return 4;
+            };
+            return rank(a) - rank(b) || b.localeCompare(a);
+          });
+          cachedModels = uniq(names.concat(FALLBACK_MODELS));
+          return { models: cachedModels.slice(), live: true, error: null };
         });
-        cachedModels = uniq(names.concat(FALLBACK_MODELS));
-        return cachedModels.slice();
-      }).catch(function () {
-        return FALLBACK_MODELS.slice();
+      }).catch(function (err) {
+        clearTimeout(timeoutId);
+        var msg = err && err.name === 'AbortError' ? 'Hết thời gian chờ (12 giây).' : (err && err.message ? err.message : 'Lỗi kết nối mạng.');
+        return { models: FALLBACK_MODELS.slice(), live: false, error: msg };
       });
+    },
+    listModels: function () {
+      return AI.discoverModels().then(function (r) { return r.models; });
     },
     ask: function (question, context) {
       var key = AI.getKey();
       if (!key) return Promise.reject(new Error('NO_KEY'));
       var text = context ? '[Ngữ cảnh: ' + context + ']\n' + question : question;
       history.push({ role: 'user', parts: [{ text: text }] });
-      if (history.length > 20) history = history.slice(-20);
+      if (history.length > 20) {
+        history = history.slice(-20);
+        if (history[0] && history[0].role === 'model') history.shift();
+      }
 
       var preferred = AI.getModel().replace(/^models\//, '');
       var initialCands = uniq([preferred].concat(cachedModels || FALLBACK_MODELS));
@@ -172,8 +202,8 @@
           return res.text;
         }).catch(function (err) {
           if (shouldFallback(err) && (idx + 1 < cands.length || !discovered)) {
-            return tryChain(cands, idx + 1, discovered).catch(function () {
-              throw err;
+            return tryChain(cands, idx + 1, discovered).catch(function (err2) {
+              throw (!shouldFallback(err2) ? err2 : err);
             });
           }
           throw err;
