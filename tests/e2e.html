@@ -24,6 +24,7 @@
     <nav id="sidebar" class="sidebar" aria-label="Điều hướng"></nav>
     <div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div>
     <main id="view" class="view" tabindex="-1"></main>
+    <div id="dockResizer" class="dock-resizer" role="separator" aria-orientation="vertical" aria-label="Kéo đổi độ rộng Terminal" hidden></div>
     <aside id="rightDock" class="right-dock" hidden></aside>
   </div>
 
@@ -167,7 +168,13 @@ try {
   // theme
   document.getElementById('themeBtn').click(); T('theme toggles', !!document.documentElement.getAttribute('data-theme'));
   // copy buttons & lesson fixes
-  go('#/lesson/gioi-thieu'); T('copy buttons added', document.querySelectorAll('pre .copy-btn').length > 0);
+  go('#/lesson/gioi-thieu'); T('copy & wrap buttons added', document.querySelectorAll('pre .copy-btn').length > 0 && document.querySelectorAll('pre .wrap-btn').length > 0 && !document.getElementById('dockResizer').hidden);
+  var firstPre = document.querySelector('#panelTheory pre');
+  firstPre.querySelector('.wrap-btn').click();
+  T('wrap-btn toggles pre.wrapped cleanly', firstPre.classList.contains('wrapped'));
+  firstPre.querySelector('.wrap-btn').click();
+  go('#/'); T('dockResizer hidden on Home', document.getElementById('dockResizer').hidden);
+  go('#/lesson/gioi-thieu');
   T('lesson 1 renders C:\\ and D:\\ backslashes & SVG diagram', document.getElementById('panelTheory').innerText.indexOf('C:\\') >= 0 && document.getElementById('panelTheory').innerText.indexOf('D:\\') >= 0 && document.querySelectorAll('#panelTheory svg.diagram-svg').length === 1);
   go('#/lesson/tap-tin'); T('lesson 4 headings sequential & Pipe SVG', document.getElementById('panelTheory').innerText.indexOf('4. Đường ống') >= 0 && document.querySelectorAll('#panelTheory svg.diagram-svg').length === 1);
   go('#/lesson/phan-quyen'); T('lesson 5 Permission SVG present', document.querySelectorAll('#panelTheory svg.diagram-svg').length === 1);
@@ -339,7 +346,7 @@ function testViewportOverflow(vw, vh) {
     };
     ifr.srcdoc = '<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="' + base + '"><link rel="stylesheet" href="css/style.css"></head><body>' +
       '<header class="topbar"><button id="menuBtn" class="icon-btn">&#9776;</button><button id="sidebarToggleBtn" class="tool-btn on">Mục lục</button><a class="brand" href="#/"><span class="logo">&gt;_</span> Linux Khởi Đầu</a><div class="spacer"></div><div class="topbar-tools"><div class="font-ctrl"><button id="fontDownBtn" class="tool-btn">A-</button><button id="fontResetBtn" class="tool-btn">Vừa</button><button id="fontUpBtn" class="tool-btn">A+</button></div><button id="focusBtn" class="tool-btn">Đọc rộng</button><button id="beginnerBtn" class="tool-btn on"><span class="tool-lbl">Dễ hiểu: BẬT</span></button><button id="themeBtn" class="tool-btn">Tối</button></div></header>' +
-      '<div class="layout" id="layoutRoot"><nav id="sidebar" class="sidebar"></nav><div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div><main id="view" class="view" tabindex="-1"></main><aside id="rightDock" class="right-dock" hidden></aside></div>' +
+      '<div class="layout" id="layoutRoot"><nav id="sidebar" class="sidebar"></nav><div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div><main id="view" class="view" tabindex="-1"></main><div id="dockResizer" class="dock-resizer" hidden></div><aside id="rightDock" class="right-dock" hidden></aside></div>' +
       '<button id="aiFab" class="ai-fab">Hỏi gia sư AI</button><aside id="aiPanel" class="ai-panel" hidden></aside>' +
       '<script src="js/shell.js"><\/script><script src="js/data.js"><\/script><script src="js/lessons.js"><\/script><script src="js/reading.js"><\/script><script src="js/videos.js"><\/script><script src="js/ai.js"><\/script><script src="js/app.js"><\/script>' +
       '</body></html>';
