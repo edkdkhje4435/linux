@@ -81,6 +81,7 @@ window.CHEATSHEET = [
   { g: 'Lập trình Shell', cmd: 'source', sim: true, desc: 'Nạp và chạy file trong chính shell hiện tại (giữ lại biến và hàm sau khi chạy).', ex: 'source common.sh' },
   { g: 'Lập trình Shell', cmd: 'set', sim: true, desc: 'Bật tùy chọn an toàn cho script: set -euo pipefail (dừng khi lỗi, bắt lỗi trong pipe).', ex: 'set -euo pipefail' },
   { g: 'Lập trình Shell', cmd: 'trap', sim: true, desc: 'Đăng ký lệnh dọn dẹp (ví dụ xóa file tạm) tự chạy khi script kết thúc (EXIT).', ex: "trap 'rm -f \"$tmp\"' EXIT" },
+  { g: 'Lập trình Shell', cmd: 'shift', sim: true, desc: 'Dịch các tham số vị trí ($2→$1, $3→$2...) sang trái khi duyệt danh sách tham số.', ex: 'shift' },
   { g: 'Lập trình Shell', cmd: 'test / [[ ]]', sim: true, desc: 'Kiểm tra điều kiện file (-f, -d), chuỗi (-z, ==), số (-eq, -gt) trong if/while.', ex: '[[ -f ghichu.txt ]] && echo Co' },
 
   // Lập trình C

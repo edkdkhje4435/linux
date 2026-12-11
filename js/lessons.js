@@ -11,58 +11,64 @@
     '<text x="147" y="108" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">2. Linux Kernel (Process, RAM, VFS, Net)</text>' +
     '<rect x="10" y="128" width="275" height="28" rx="6" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/>' +
     '<text x="147" y="146" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">1. Phần cứng (CPU, RAM, Ổ đĩa, Mạng)</text>' +
-    '<line x1="295" y1="15" x2="295" y2="152" stroke="#94a3b8" stroke-dasharray="4 3"/>' +
-    '<rect x="315" y="14" width="315" height="142" rx="8" fill="#0f172a" stroke="#334155"/>' +
-    '<text x="472" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#38bdf8">Cây thư mục chuẩn bắt đầu từ gốc /</text>' +
-    '<text x="330" y="60" font-size="11.2" font-family="monospace" fill="#f8fafc">/ (Gốc) ──┬── /home/hocvien (~)  Nhà người dùng</text>' +
-    '<text x="330" y="82" font-size="11.2" font-family="monospace" fill="#cbd5e1">          ├── /etc/              Cấu hình (.conf)</text>' +
-    '<text x="330" y="104" font-size="11.2" font-family="monospace" fill="#cbd5e1">          ├── /var/log/          Nhật ký hệ thống</text>' +
-    '<text x="330" y="126" font-size="11.2" font-family="monospace" fill="#cbd5e1">          ├── /usr/bin/          Chương trình cài đặt</text>' +
-    '<text x="330" y="146" font-size="11.2" font-family="monospace" fill="#86efac">          └── /tmp/              File tạm dùng chung</text>' +
+    '<line x1="296" y1="15" x2="296" y2="152" stroke="#94a3b8" stroke-dasharray="4 3"/>' +
+    '<rect x="310" y="12" width="320" height="144" rx="8" fill="#0f172a" stroke="#334155"/>' +
+    '<text x="470" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="#38bdf8">Cây thư mục chuẩn bắt đầu từ gốc /</text>' +
+    '<text x="322" y="58" font-size="11" font-weight="700" font-family="monospace" fill="#f8fafc">/ (Gốc)</text>' +
+    '<text x="380" y="58" font-size="10.8" font-family="monospace" fill="#f8fafc">┬─ /home (~)</text>' +
+    '<text x="492" y="58" font-size="10.5" fill="#cbd5e1">Nhà người dùng</text>' +
+    '<text x="380" y="79" font-size="10.8" font-family="monospace" fill="#e2e8f0">├─ /etc/</text>' +
+    '<text x="492" y="79" font-size="10.5" fill="#cbd5e1">Cấu hình (.conf)</text>' +
+    '<text x="380" y="100" font-size="10.8" font-family="monospace" fill="#e2e8f0">├─ /var/log/</text>' +
+    '<text x="492" y="100" font-size="10.5" fill="#cbd5e1">Nhật ký hệ thống</text>' +
+    '<text x="380" y="121" font-size="10.8" font-family="monospace" fill="#e2e8f0">├─ /usr/bin/</text>' +
+    '<text x="492" y="121" font-size="10.5" fill="#cbd5e1">Chương trình cài đặt</text>' +
+    '<text x="380" y="142" font-size="10.8" font-family="monospace" fill="#86efac">└─ /tmp/</text>' +
+    '<text x="492" y="142" font-size="10.5" fill="#86efac">Tệp tạm dùng chung</text>' +
     '</svg><div class="diagram-cap">Sơ đồ 1: Bốn tầng kiến trúc từ Phần cứng tới Shell và bản đồ 5 nhánh cốt lõi dưới gốc /</div></div>';
 
   var SVG_PIPE_STREAMS = '<div class="diagram-wrap"><svg viewBox="0 0 640 138" class="diagram-svg" aria-label="Sơ đồ 3 luồng chuẩn stdin stdout stderr và Pipe">' +
-    '<rect x="10" y="48" width="115" height="42" rx="7" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>' +
-    '<text x="67" y="66" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">0: stdin</text>' +
-    '<text x="67" y="81" text-anchor="middle" font-size="10.5" fill="#334155">(Bàn phím / &lt; / &lt;&lt;&lt;)</text>' +
-    '<line x1="125" y1="69" x2="170" y2="69" stroke="#0284c7" stroke-width="2"/>' +
+    '<rect x="10" y="48" width="122" height="42" rx="7" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>' +
+    '<text x="71" y="66" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">0: stdin</text>' +
+    '<text x="71" y="81" text-anchor="middle" font-size="10" fill="#334155">(Bàn phím · &lt; · &lt;&lt;&lt;)</text>' +
+    '<line x1="132" y1="69" x2="170" y2="69" stroke="#0284c7" stroke-width="2"/>' +
     '<polygon points="170,64 179,69 170,74" fill="#0284c7"/>' +
     '<rect x="180" y="42" width="145" height="54" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>' +
     '<text x="252" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#38bdf8">Câu lệnh Linux</text>' +
     '<text x="252" y="83" text-anchor="middle" font-size="10.5" fill="#cbd5e1">vd: grep, find, ls</text>' +
-    '<line x1="325" y1="54" x2="395" y2="34" stroke="#16a34a" stroke-width="2"/>' +
-    '<polygon points="393,29 403,32 396,39" fill="#16a34a"/>' +
-    '<rect x="405" y="10" width="225" height="48" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>' +
-    '<text x="517" y="30" text-anchor="middle" font-size="11.5" font-weight="700" fill="#14532d">1: stdout (Kết quả chuẩn)</text>' +
-    '<text x="517" y="47" text-anchor="middle" font-size="10.5" fill="#166534">&gt; ghi đè | &gt;&gt; nối thêm | | sang lệnh sau</text>' +
-    '<line x1="325" y1="84" x2="395" y2="102" stroke="#dc2626" stroke-width="2"/>' +
-    '<polygon points="396,97 403,104 393,107" fill="#dc2626"/>' +
-    '<rect x="405" y="78" width="225" height="48" rx="7" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>' +
-    '<text x="517" y="98" text-anchor="middle" font-size="11.5" font-weight="700" fill="#7f1d1d">2: stderr (Thông báo lỗi)</text>' +
-    '<text x="517" y="115" text-anchor="middle" font-size="10.5" fill="#991b1b">2&gt;err.log | 2&gt;/dev/null | 2&gt;&amp;1 gộp stdout</text>' +
+    '<line x1="325" y1="54" x2="393" y2="34" stroke="#16a34a" stroke-width="2"/>' +
+    '<polygon points="391,29 401,32 394,39" fill="#16a34a"/>' +
+    '<rect x="403" y="10" width="227" height="48" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>' +
+    '<text x="516" y="30" text-anchor="middle" font-size="11.5" font-weight="700" fill="#14532d">1: stdout (Kết quả chuẩn)</text>' +
+    '<text x="516" y="47" text-anchor="middle" font-size="10.5" fill="#166534">&gt; ghi đè · &gt;&gt; nối thêm · | ống dẫn</text>' +
+    '<line x1="325" y1="84" x2="393" y2="102" stroke="#dc2626" stroke-width="2"/>' +
+    '<polygon points="394,97 401,104 391,107" fill="#dc2626"/>' +
+    '<rect x="403" y="78" width="227" height="48" rx="7" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>' +
+    '<text x="516" y="98" text-anchor="middle" font-size="11.5" font-weight="700" fill="#7f1d1d">2: stderr (Thông báo lỗi)</text>' +
+    '<text x="516" y="115" text-anchor="middle" font-size="10.5" fill="#991b1b">2&gt;err.log · 2&gt;/dev/null · 2&gt;&amp;1 gộp</text>' +
     '</svg><div class="diagram-cap">Sơ đồ 2: Phân tách 3 luồng chuẩn 0 (stdin), 1 (stdout), 2 (stderr) và đường ống Pipe trong Linux</div></div>';
 
-  var SVG_PERM_BREAKDOWN = '<div class="diagram-wrap"><svg viewBox="0 0 640 130" class="diagram-svg" aria-label="Sơ đồ giải phẫu chuỗi quyền 10 ký tự ls -l">' +
-    '<rect x="14" y="18" width="50" height="40" rx="6" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/>' +
-    '<text x="39" y="43" text-anchor="middle" font-size="16" font-weight="700" font-family="monospace" fill="#0f172a">-</text>' +
-    '<text x="39" y="76" text-anchor="middle" font-size="10.5" font-weight="700" fill="#475569">Loại</text>' +
-    '<text x="39" y="92" text-anchor="middle" font-size="10" fill="#64748b">- / d / l</text>' +
-    '<rect x="78" y="18" width="160" height="40" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>' +
-    '<text x="158" y="43" text-anchor="middle" font-size="16" font-weight="700" font-family="monospace" fill="#14532d">r w x (7)</text>' +
-    '<text x="158" y="76" text-anchor="middle" font-size="11" font-weight="700" fill="#15803d">User (u) – Chủ sở hữu</text>' +
-    '<text x="158" y="92" text-anchor="middle" font-size="10" fill="#166534">r=4 + w=2 + x=1 = 7</text>' +
-    '<rect x="252" y="18" width="160" height="40" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>' +
-    '<text x="332" y="43" text-anchor="middle" font-size="16" font-weight="700" font-family="monospace" fill="#1e3a8a">r - x (5)</text>' +
-    '<text x="332" y="76" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4ed8">Group (g) – Nhóm</text>' +
-    '<text x="332" y="92" text-anchor="middle" font-size="10" fill="#1e40af">r=4 + -=0 + x=1 = 5</text>' +
-    '<rect x="426" y="18" width="198" height="40" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>' +
-    '<text x="525" y="43" text-anchor="middle" font-size="16" font-weight="700" font-family="monospace" fill="#78350f">r - - (4)</text>' +
-    '<text x="525" y="76" text-anchor="middle" font-size="11" font-weight="700" fill="#b45309">Others (o) – Người khác</text>' +
-    '<text x="525" y="92" text-anchor="middle" font-size="10" fill="#92400e">r=4 + -=0 + -=0 = 4</text>' +
-    '<text x="320" y="118" text-anchor="middle" font-size="11" font-weight="600" fill="#0369a1">Gộp số: chmod 754 file | Quyền đặc biệt đứng đầu: SUID=4, SGID=2, Sticky=1 (vd: 2770, 1777)</text>' +
+  var SVG_PERM_BREAKDOWN = '<div class="diagram-wrap"><svg viewBox="0 0 640 132" class="diagram-svg" aria-label="Sơ đồ giải phẫu chuỗi quyền 10 ký tự ls -l">' +
+    '<rect x="14" y="16" width="50" height="40" rx="6" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/>' +
+    '<text x="39" y="41" text-anchor="middle" font-size="16" font-weight="700" font-family="monospace" fill="#0f172a">-</text>' +
+    '<text x="39" y="74" text-anchor="middle" font-size="10.5" font-weight="700" class="svg-lbl-muted">Loại</text>' +
+    '<text x="39" y="90" text-anchor="middle" font-size="10" class="svg-lbl-sub">- / d / l</text>' +
+    '<rect x="78" y="16" width="160" height="40" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>' +
+    '<text x="158" y="41" text-anchor="middle" font-size="16" font-weight="700" font-family="monospace" fill="#14532d">r w x (7)</text>' +
+    '<text x="158" y="74" text-anchor="middle" font-size="11" font-weight="700" class="svg-lbl-ok">User (u) – Chủ sở hữu</text>' +
+    '<text x="158" y="90" text-anchor="middle" font-size="10" class="svg-lbl-sub">r=4 + w=2 + x=1 = 7</text>' +
+    '<rect x="252" y="16" width="160" height="40" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>' +
+    '<text x="332" y="41" text-anchor="middle" font-size="16" font-weight="700" font-family="monospace" fill="#1e3a8a">r - x (5)</text>' +
+    '<text x="332" y="74" text-anchor="middle" font-size="11" font-weight="700" class="svg-lbl-blue">Group (g) – Nhóm</text>' +
+    '<text x="332" y="90" text-anchor="middle" font-size="10" class="svg-lbl-sub">r=4 + -=0 + x=1 = 5</text>' +
+    '<rect x="426" y="16" width="198" height="40" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>' +
+    '<text x="525" y="41" text-anchor="middle" font-size="16" font-weight="700" font-family="monospace" fill="#78350f">r - - (4)</text>' +
+    '<text x="525" y="74" text-anchor="middle" font-size="11" font-weight="700" class="svg-lbl-warn">Others (o) – Người khác</text>' +
+    '<text x="525" y="90" text-anchor="middle" font-size="10" class="svg-lbl-sub">r=4 + -=0 + -=0 = 4</text>' +
+    '<text x="320" y="118" text-anchor="middle" font-size="10.8" font-weight="600" class="svg-lbl-brand">Gộp số: chmod 754 file | Quyền đặc biệt: SUID=4, SGID=2, Sticky=1 (vd: 2770, 1777)</text>' +
     '</svg><div class="diagram-cap">Sơ đồ 3: Giải phẫu 10 ký tự phân quyền trong ls -l và quy đổi bát phân 4-2-1</div></div>';
 
-  var SVG_BASH_FLOW = '<div class="diagram-wrap"><svg viewBox="0 0 640 148" class="diagram-svg" aria-label="Quy trình viết, kiểm tra và chạy một Bash Script chuẩn">' +
+  var SVG_BASH_FLOW = '<div class="diagram-wrap"><svg viewBox="0 0 640 162" class="diagram-svg" aria-label="Quy trình viết, kiểm tra và chạy một Bash Script chuẩn">' +
     '<rect x="10" y="14" width="136" height="48" rx="7" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>' +
     '<text x="78" y="34" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">1. Tạo file .sh</text>' +
     '<text x="78" y="51" text-anchor="middle" font-size="10" fill="#334155">#!/bin/bash (Shebang)</text>' +
@@ -78,9 +84,10 @@
     '<rect x="498" y="14" width="132" height="48" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>' +
     '<text x="564" y="34" text-anchor="middle" font-size="11.5" font-weight="700" fill="#14532d">4. Mã thoát &amp; Dọn</text>' +
     '<text x="564" y="51" text-anchor="middle" font-size="10" fill="#166534">$? (0=OK) + trap EXIT</text>' +
-    '<rect x="10" y="80" width="620" height="54" rx="8" fill="#0f172a" stroke="#334155"/>' +
-    '<text x="320" y="102" text-anchor="middle" font-size="11.5" font-weight="700" fill="#38bdf8">Luồng bên trong trình thông dịch Bash (/bin/bash)</text>' +
-    '<text x="320" y="122" text-anchor="middle" font-size="10.8" font-family="monospace" fill="#e2e8f0">Tham số ($1, $#, "$@") → Biến/Mảng ("${arr[@]}") → Điều khiển (if/case/for/while) → Hàm (local/return) → Output &amp; Log</text>' +
+    '<rect x="10" y="78" width="620" height="72" rx="8" fill="#0f172a" stroke="#334155"/>' +
+    '<text x="320" y="99" text-anchor="middle" font-size="11.5" font-weight="700" fill="#38bdf8">Luồng bên trong trình thông dịch Bash (/bin/bash)</text>' +
+    '<text x="320" y="120" text-anchor="middle" font-size="10.2" font-family="monospace" fill="#e2e8f0">Tham số ($1, $#, "$@") → Biến &amp; Mảng ("${arr[@]}") → if / case / for / while</text>' +
+    '<text x="320" y="138" text-anchor="middle" font-size="10.2" font-family="monospace" fill="#93c5fd">Hàm (local / return) → Redirect (&gt; 2&gt; 2&gt;&amp;1 tee &lt;&lt;&lt;) → set -euo pipefail &amp; trap</text>' +
     '</svg><div class="diagram-cap">Sơ đồ 4: Chu trình chuẩn viết, cấp quyền, kiểm tra cú pháp, chạy và thu dọn tài nguyên trong Bash Script</div></div>';
 
   var SVG_GCC_MUTEX = '<div class="diagram-wrap"><svg viewBox="0 0 640 140" class="diagram-svg" aria-label="4 bước biên dịch gcc và Mutex bảo vệ biến dùng chung">' +
@@ -924,6 +931,7 @@ sudo nmcli con up eth0                     # Áp dụng cấu hình ngay (hoặc
 firewall-cmd --state                       # Kiểm tra đang chạy (running)
 firewall-cmd --list-all                    # Xem zone active và các dịch vụ/cổng đang mở
 sudo firewall-cmd --add-service=http --permanent && sudo firewall-cmd --reload</code></pre>
+<div class="tip"><b>Chọn card mạng trên VMware / VirtualBox khi làm Lab SSH:</b> <b>NAT</b> (mặc định, máy ảo ra Internet ngay và có thể SSH tới chính <code>127.0.0.1</code>); <b>Bridged</b> (máy ảo nhận IP cùng lớp mạng Wi-Fi/LAN với Windows để máy thật <code>ssh user@IP_VM</code> trực tiếp); <b>Host-Only</b> (mạng riêng cô lập giữa máy thật và các máy ảo, không ra Internet).</div>
 
 <h3>3. SSH – Điều khiển từ xa, SSH Key &amp; Phân biệt với Telnet</h3>
 <p><b>Telnet (cổng 23)</b> truyền toàn bộ tên đăng nhập, mật khẩu và lệnh dưới dạng <b>văn bản thuần không mã hóa</b> nên tuyệt đối không dùng để quản trị máy chủ — ngày nay chỉ mượn lệnh <code>telnet IP PORT</code> (hoặc <code>nc -zv IP PORT</code>) để kiểm tra xem cổng TCP có thông hay không. Toàn bộ quản trị và truyền dữ liệu từ xa phải dùng <b>SSH (cổng 22)</b>:</p>
@@ -1127,7 +1135,7 @@ done
 </details>
 
 <h3>5.4 Lệnh nội tại (Builtins), Cấu trúc điều khiển, Redirect, <code>pipefail</code> &amp; <code>trap</code></h3>
-<p>Một số builtin cốt lõi: <code>printf</code> (in định dạng chuẩn <code>printf "%-10s %5d\\n" "Linux" 100</code> đáng tin cậy hơn <code>echo</code>), <code>read -r -p</code> (đọc dữ liệu nhập), <code>source file.sh</code> / <code>. file.sh</code> (nạp biến &amp; hàm vào chính shell hiện tại, khác với <code>./file.sh</code> chạy trong tiến trình con), <code>set -euo pipefail</code> và <code>trap</code>.</p>
+<p>Các lệnh nội tại (builtin) thiết yếu của Bash: <code>printf</code> (in định dạng chuẩn <code>printf "%-10s %5d\\n" "Linux" 100</code> ổn định hơn <code>echo</code>), <code>read -r -p</code> (đọc dữ liệu nhập, tôn trọng <code>IFS</code>), <code>shift</code> (dịch tham số vị trí <code>$2 → $1</code> khi duyệt tham số), <code>source file.sh</code> / <code>. file.sh</code> (nạp biến &amp; hàm vào chính shell hiện tại, khác <code>./file.sh</code> chạy trong tiến trình con), <code>set -euo pipefail</code>, <code>trap</code>, <code>alias</code> và <code>exec</code>.</p>
 
 <details class="sec-fold" open>
 <summary>Kiểm tra điều kiện <code>[ ... ]</code> vs <code>[[ ... ]]</code>, <code>if / elif / else</code> và <code>case</code></summary>
@@ -1410,6 +1418,20 @@ int main(void) {
     return 0;
 }</code></pre>
 <div class="warn"><b>Hai lỗi gặp nhiều nhất ở Bài 6:</b> (1) Quên cờ <code>-pthread</code> khi chạy <code>gcc</code> sẽ báo lỗi link <code>undefined reference to 'pthread_create'</code>. (2) Quên <code>pthread_join</code> khiến hàm <code>main()</code> thoát sớm làm ngắt ngang mọi tuyến con; hoặc truyền nhầm địa chỉ <code>&amp;i</code> biến đếm vòng <code>for</code> khiến các tuyến đọc trùng giá trị đã đổi! Khi cần dừng tuyến sạch sẽ, ưu tiên đặt biến cờ dùng chung thay vì gọi cưỡng chế <code>pthread_cancel</code> (dễ để lại mutex chưa mở khóa).</div>
+<details class="sec-fold">
+<summary>Bảng nguyên mẫu hàm tạo, kết thúc &amp; hủy tuyến chuẩn POSIX (Mục 6.4 Đề cương)</summary>
+<div class="sec-content">
+<table>
+<tr><th>Hàm POSIX (<code>&lt;pthread.h&gt;</code>)</th><th>Vai trò &amp; Lưu ý thực tế</th></tr>
+<tr><td><code>pthread_create(&amp;tid, NULL, fn, arg)</code></td><td>Tạo tuyến mới chạy hàm <code>void *fn(void *arg)</code>; trả <code>0</code> khi thành công.</td></tr>
+<tr><td><code>pthread_join(tid, &amp;ret)</code></td><td>Đợi tuyến <b>joinable</b> hoàn tất, nhận giá trị trả về và thu hồi tài nguyên (tránh rò rỉ).</td></tr>
+<tr><td><code>pthread_exit(retval)</code></td><td>Kết thúc tuyến hiện tại. Nếu gọi trong <code>main()</code>, tiến trình chờ các tuyến con chạy xong rồi mới tắt.</td></tr>
+<tr><td><code>pthread_detach(tid)</code></td><td>Đánh dấu tuyến tự giải phóng tài nguyên khi xong (không cần và không được gọi <code>pthread_join</code> nữa).</td></tr>
+<tr><td><code>pthread_self()</code> / <code>pthread_cancel(tid)</code></td><td>Lấy ID tuyến hiện tại / gửi yêu cầu hủy tuyến (chỉ nên dùng khi thật cần; ưu tiên cờ dừng <code>running = 0</code> để tránh kẹt khóa Mutex).</td></tr>
+</table>
+<p style="margin:6px 0 0"><small>Với khóa Mutex tạo động (hoặc trong <code>struct</code>), dùng cặp <code>pthread_mutex_init(&amp;m, NULL)</code> và <code>pthread_mutex_destroy(&amp;m)</code> sau khi các tuyến đã <code>join</code> xong.</small></p>
+</div>
+</details>
 
 <h3>4. Đồng bộ hóa tuyến: Race Condition, Mutex, Deadlock &amp; Condition Variable</h3>
 <p>Thao tác tưởng chừng 1 bước là <code>dem++;</code> thực chất gồm 3 lệnh máy (<i>Đọc RAM → Cộng 1 → Ghi RAM</i>). Khi 2 tuyến cùng chen vào <b>vùng găng (Critical Section)</b> mà không đồng bộ, kết quả cuối cùng sẽ bị hụt (<b>Race Condition</b>). Khóa <b>Mutex</b> đảm bảo tại một thời điểm chỉ duy nhất 1 tuyến được đi qua vùng găng:</p>

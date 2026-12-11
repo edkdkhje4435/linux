@@ -215,6 +215,7 @@
 
   function mountTerminal(el, setup, onRun, opts) {
     opts = opts || {};
+    var shared = opts.shared || null;
     var sh, hist = [], hi = 0;
     var qbHtml = opts.quickBar ? ('<div class="term-quickbar">' + QUICK_CHIPS.map(function (c) {
       return '<button type="button" class="quick-chip" data-ins="' + esc(c.ins) + '" title="Chèn nhanh">' + esc(c.lbl) + '</button>';
@@ -222,11 +223,11 @@
     el.innerHTML = qbHtml + '<div class="term"><div class="term-head"><i style="background:#ef4444"></i><i style="background:#f59e0b"></i><i style="background:#22c55e"></i><span class="term-title">' + esc(opts.title || 'Terminal mô phỏng Bash') + '</span>' + (opts.onDiagnose ? '<button type="button" data-act="diag" style="margin-right:4px">Soi lỗi</button>' : '') + '<button type="button" data-act="reset">Làm lại</button></div><div class="term-body"></div></div>';
     var body = $('.term-body', el);
     var line, input, promptEl;
-    function reset() {
-      var s = setup(); sh = new Shell(s.tree, { cwd: s.cwd, services: s.services }); hist = []; hi = 0; body.innerHTML = ''; line = null;
-      print('Gõ <b>help</b> để xem danh sách lệnh (hỗ trợ <code>if/for/case/hàm</code>, <code>|</code>, <code>&amp;&amp;</code>, <code>find</code>, <code>tar</code>, <code>gcc</code>, <code>systemctl</code>…). Bấm <b>Tab</b> tự điền, <b>↑/↓</b> xem lịch sử.', 'ln', true);
-      newLine(); if (onRun) onRun(sh, hist, true);
-    }
+    var WELCOME = 'Gõ <b>help</b> để xem danh sách lệnh (hỗ trợ <code>if/for/case/hàm</code>, <code>|</code>, <code>&amp;&amp;</code>, <code>find</code>, <code>tar</code>, <code>gcc</code>, <code>systemctl</code>…). Bấm <b>Tab</b> tự điền, <b>↑/↓</b> xem lịch sử.';
+
+    function curShell() { return shared ? shared.sh : sh; }
+    function curHist() { return shared ? shared.hist : hist; }
+
     function print(t, cls, html) {
       var d = document.createElement('div'); d.className = (cls || 'ln') + ' ln';
       if (html) d.innerHTML = t; else d.textContent = t;
@@ -234,21 +235,21 @@
     }
     function newLine() {
       line = document.createElement('div'); line.className = 'term-line';
-      promptEl = document.createElement('span'); promptEl.className = 'pr'; promptEl.textContent = sh.prompt();
+      promptEl = document.createElement('span'); promptEl.className = 'pr'; promptEl.textContent = curShell().prompt();
       input = document.createElement('input'); input.type = 'text'; input.spellcheck = false; input.autocomplete = 'off';
       input.setAttribute('autocapitalize', 'off'); input.setAttribute('aria-label', 'Nhập lệnh');
       line.appendChild(promptEl); line.appendChild(input); body.appendChild(line);
       input.addEventListener('keydown', onKey); body.scrollTop = body.scrollHeight;
     }
-    function execCmd(cmd, displayLabel) {
-      var pr = promptEl ? promptEl.textContent : sh.prompt();
+    function renderResetView() {
+      hi = 0; body.innerHTML = ''; line = null;
+      print(WELCOME, 'ln', true);
+      newLine();
+    }
+    function renderExecResult(pr, label, cmd, r) {
       if (line) { line.remove(); line = null; }
-      print(pr + (displayLabel || cmd), 'pr');
-      if (cmd.trim()) { hist.push(cmd.trim()); }
-      hi = hist.length;
-      var r = sh.run(cmd);
-      lastTermCmd = cmd.trim();
-      lastTermRes = r;
+      print(pr + label, 'pr');
+      hi = curHist().length;
       if (r.clear) body.innerHTML = '';
       if (r.out) { print(r.out.replace(/\n$/, '')); }
       if (r.err) {
@@ -263,7 +264,37 @@
         }
       }
       newLine();
-      if (onRun) onRun(sh, hist, false, cmd, r);
+    }
+    var peer = { renderResetView: renderResetView, renderExecResult: renderExecResult };
+    if (shared) shared.peers.push(peer);
+
+    function reset() {
+      var s = setup();
+      var newSh = new Shell(s.tree, { cwd: s.cwd, services: s.services });
+      if (shared) {
+        shared.sh = newSh;
+        shared.hist = [];
+        shared.peers.forEach(function (p) { p.renderResetView(); });
+      } else {
+        sh = newSh; hist = [];
+        renderResetView();
+      }
+      if (onRun) onRun(curShell(), curHist(), true);
+    }
+    function execCmd(cmd, displayLabel) {
+      var csh = curShell(), chist = curHist();
+      var pr = promptEl ? promptEl.textContent : csh.prompt();
+      var lbl = displayLabel || cmd;
+      if (cmd.trim()) { chist.push(cmd.trim()); }
+      var r = csh.run(cmd);
+      lastTermCmd = cmd.trim();
+      lastTermRes = r;
+      if (shared) {
+        shared.peers.forEach(function (p) { p.renderExecResult(pr, lbl, cmd, r); });
+      } else {
+        renderExecResult(pr, lbl, cmd, r);
+      }
+      if (onRun) onRun(csh, chist, false, cmd, r);
       return r;
     }
     function insertSnippet(str) {
@@ -278,15 +309,16 @@
     }
     function lcp(arr) { var p = arr[0]; arr.forEach(function (s) { while (s.indexOf(p) !== 0) p = p.slice(0, -1); }); return p; }
     function onKey(e) {
+      var csh = curShell(), chist = curHist();
       if (e.key === 'Enter') {
         var cmd = input.value;
         execCmd(cmd);
         input.focus();
-      } else if (e.key === 'ArrowUp') { e.preventDefault(); if (hi > 0) { hi--; input.value = hist[hi]; } }
-      else if (e.key === 'ArrowDown') { e.preventDefault(); if (hi < hist.length - 1) { hi++; input.value = hist[hi]; } else { hi = hist.length; input.value = ''; } }
+      } else if (e.key === 'ArrowUp') { e.preventDefault(); if (hi > 0) { hi--; input.value = chist[hi]; } }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); if (hi < chist.length - 1) { hi++; input.value = chist[hi]; } else { hi = chist.length; input.value = ''; } }
       else if (e.key === 'Tab') {
         e.preventDefault();
-        var c = sh.complete(input.value);
+        var c = csh.complete(input.value);
         if (c.cands.length === 1) input.value = c.prefix + c.cands[0] + (/\/$/.test(c.cands[0]) ? '' : ' ');
         else if (c.cands.length > 1) {
           var common = lcp(c.cands);
@@ -309,11 +341,15 @@
       $('[data-act=diag]', el).onclick = function () { opts.onDiagnose(lastTermCmd, lastTermRes); };
     }
     $('[data-act=reset]', el).onclick = reset;
-    reset();
+    if (shared && shared.sh) {
+      renderResetView();
+    } else {
+      reset();
+    }
     return {
       reset: reset,
-      shell: function () { return sh; },
-      history: function () { return hist; },
+      shell: function () { return curShell(); },
+      history: function () { return curHist(); },
       focus: function () { if (input) input.focus(); },
       insert: insertSnippet,
       exec: execCmd,
@@ -752,14 +788,15 @@
       if ($('#dockDiagPane')) $('#dockDiagPane').hidden = (tab !== 'diag');
     }
 
+    var sharedTermState = { sh: null, hist: [], peers: [] };
     var termInsts = $$('.mini-term').map(function (el) {
       return mountTerminal(el, sandboxes['t-' + L.id] || defaultSetup, function (sh, hist) {
         updateLabSteps(sh, hist);
-      }, { quickBar: true, onDiagnose: openDiagnoseInDock });
+      }, { quickBar: true, shared: sharedTermState, onDiagnose: openDiagnoseInDock });
     });
     activeLabTerm = termInsts[0] || null;
 
-    // Cột 3 bên phải (#rightDock)
+    // Cột 3 bên phải (#rightDock) — dùng chung 1 phiên Shell với Tab 2 nên bật/tắt Đọc rộng KHÔNG mất dữ liệu
     if (dockEl) {
       dockEl.innerHTML = '<div class="dock-tabs" role="tablist">' +
         '<button type="button" class="dock-tab-btn active" data-dock-tab="term">Terminal thực hành</button>' +
@@ -790,7 +827,7 @@
       if (dTermEl) {
         activeDockTerm = mountTerminal(dTermEl, sandboxes['t-' + L.id] || defaultSetup, function (sh, hist) {
           updateLabSteps(sh, hist);
-        }, { quickBar: true, title: 'Terminal – Bài ' + (idx + 1), onDiagnose: openDiagnoseInDock });
+        }, { quickBar: true, shared: sharedTermState, title: 'Terminal – Bài ' + (idx + 1), onDiagnose: openDiagnoseInDock });
       }
     }
 
@@ -859,7 +896,8 @@
         var fname = (($('#scriptNameInp') && $('#scriptNameInp').value) || 'demo.sh').trim() || 'demo.sh';
         var args = (($('#scriptArgsInp') && $('#scriptArgsInp').value) || '').trim();
         var code = ($('#scriptCodeArea') && $('#scriptCodeArea').value) || '';
-        var fullCmd = "cat > " + fname + " << 'EOF'\n" + code.trimEnd() + "\nEOF\nchmod +x " + fname + "\n./" + fname + (args ? (' ' + args) : '');
+        var delim = /^\s*EOF\s*$/m.test(code) ? (/^\s*SCRIPT_EOF\s*$/m.test(code) ? 'LINUX_LAB_EOF' : 'SCRIPT_EOF') : 'EOF';
+        var fullCmd = "cat > " + fname + " << '" + delim + "'\n" + code.trimEnd() + "\n" + delim + "\nchmod +x " + fname + "\n./" + fname + (args ? (' ' + args) : '');
         copyText(fullCmd).then(function () {
           if ($('#scriptStatus')) $('#scriptStatus').textContent = '✓ Đã sao chép trọn khối heredoc + chmod +x — dán thẳng vào máy CentOS/Ubuntu/WSL2 để chạy.';
         });
@@ -928,7 +966,10 @@
       });
       Object.keys(panels).forEach(function (k) { if (panels[k]) panels[k].hidden = (k !== name); });
       window.scrollTo(0, 0);
-      if (name === 'lab' && termInsts[0]) termInsts[0].focus();
+      if (name === 'lab') {
+        var tgt = getTargetTerminal();
+        if (tgt) tgt.focus();
+      }
     }
     tabs.forEach(function (b) { b.onclick = function () { switchTab(b.getAttribute('data-tab')); }; });
     if ($('#goLabBtn')) $('#goLabBtn').onclick = function () { switchTab('lab'); };
@@ -1059,7 +1100,13 @@
       '<tr><td>Tuần 1–2 (Nền tảng)</td><td>Bài 1 – Bài 4</td><td>Làm chủ cây thư mục, thao tác tệp an toàn, phân biệt Hard/Soft link, dùng thành thạo Pipe và Redirect.</td></tr>' +
       '<tr><td>Tuần 3–4 (Quản trị &amp; Mạng)</td><td>Bài 5 – Bài 6</td><td>Quản lý user/nhóm, phân quyền chuẩn (644/755/600/2770/1777), kiểm tra mạng 4 tầng, SSH bằng khóa, mở cổng firewalld.</td></tr>' +
       '<tr><td>Tuần 5–6 (Tự động hóa Shell)</td><td>Bài 7</td><td>Viết được Bash script hoàn chỉnh có tham số, mảng, if/case/for/while, hàm local, trap EXIT và lập lịch cron.</td></tr>' +
-      '<tr><td>Tuần 7–8 (Lập trình C &amp; Vận hành)</td><td>Bài 8 – Bài 9</td><td>Biên dịch dự án C đa tuyến bằng gcc/Makefile, tránh Race Condition bằng Mutex, vận hành dịch vụ systemd và đọc log journalctl.</td></tr></table>';
+      '<tr><td>Tuần 7–8 (Lập trình C &amp; Vận hành)</td><td>Bài 8 – Bài 9</td><td>Biên dịch dự án C đa tuyến bằng gcc/Makefile, tránh Race Condition bằng Mutex, vận hành dịch vụ systemd và đọc log journalctl.</td></tr></table>' +
+      '<h3>6. Mẫu Báo cáo Thực hành (Lab Report — 70% điểm học phần)</h3>' +
+      '<div class="tip">Theo đề cương học phần Hệ điều hành Linux (30% kỹ năng thực hành + 70% báo cáo thực hành), mỗi bài nộp nên trình bày gọn 4 mục: ' +
+      '(1) <b>Mục tiêu &amp; môi trường</b> (Distro, Kernel, tài khoản); ' +
+      '(2) <b>Chuỗi lệnh đã chạy &amp; đầu ra kiểm chứng</b> (kèm ảnh màn hình rõ lệnh + prompt); ' +
+      '(3) <b>Giải thích ngắn cơ chế</b> (vì sao dùng cờ đó, Inode/quyền/mã thoát thay đổi ra sao); ' +
+      '(4) <b>Lỗi đã gặp &amp; cách tự khắc phục</b>.</div>';
     enhance(view);
   }
 
@@ -1276,6 +1323,7 @@
       dockEl.hidden = !showDock;
       layoutRoot.classList.toggle('has-dock', showDock);
       if (!showDock) dockEl.innerHTML = '';
+      if ($('#focusBtn')) $('#focusBtn').hidden = !showDock;
     }
     if (!p) pageHome();
     else if (p === 'search') pageSearch();

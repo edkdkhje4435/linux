@@ -133,6 +133,10 @@
   function expandBracesWord(word) {
     var open = -1, depth = 0, close = -1;
     for (var i = 0; i < word.length; i++) {
+      if (word[i] === '$' && word[i + 1] === '(') {
+        var subSkip = readSubst(word, i);
+        if (subSkip.closed) { i = subSkip.end - 1; continue; }
+      }
       if (word[i] === '$' && word[i + 1] === '{') {
         var endV = word.indexOf('}', i + 2);
         if (endV > i) { i = endV; continue; }
@@ -448,8 +452,8 @@
       self.setVar(preM[2], String(nxtP));
       return String(nxtP);
     }
-    var assignM = /^([A-Za-z_][A-Za-z0-9_]*)\s*(\+=|-=|\*=|\/=|%=|=)\s*(.+)$/.exec(trimmed);
-    if (assignM && assignM[2] !== '==') {
+    var assignM = /^([A-Za-z_][A-Za-z0-9_]*)\s*(\+=|-=|\*=|\/=|%=|=(?!=))\s*(.+)$/.exec(trimmed);
+    if (assignM) {
       var rhsVal = parseInt(self.evalArith(assignM[3]), 10) || 0;
       var lhsVal = parseInt(self.getVar(assignM[1]), 10) || 0;
       var resVal = rhsVal;
@@ -468,6 +472,24 @@
     });
     var pos = 0;
     function skip() { while (pos < s.length && /\s/.test(s[pos])) pos++; }
+    function parseOr() {
+      var v = parseAnd();
+      while (true) {
+        skip();
+        if (s.slice(pos, pos + 2) === '||') { pos += 2; var r = parseAnd(); v = (v || r) ? 1 : 0; }
+        else break;
+      }
+      return v;
+    }
+    function parseAnd() {
+      var v = parseCmp();
+      while (true) {
+        skip();
+        if (s.slice(pos, pos + 2) === '&&') { pos += 2; var r = parseCmp(); v = (v && r) ? 1 : 0; }
+        else break;
+      }
+      return v;
+    }
     function parseCmp() {
       var v = parseExpr();
       skip();
@@ -510,11 +532,12 @@
     }
     function parseFactor() {
       skip();
+      if (s[pos] === '!') { pos++; return parseFactor() ? 0 : 1; }
       if (s[pos] === '+') { pos++; return parseFactor(); }
       if (s[pos] === '-') { pos++; return -parseFactor(); }
       if (s[pos] === '(') {
         pos++;
-        var v = parseCmp();
+        var v = parseOr();
         skip();
         if (s[pos] === ')') pos++;
         return v;
@@ -523,7 +546,7 @@
       if (m) { pos += m[0].length; return parseInt(m[0], 10); }
       return 0;
     }
-    return String(parseCmp());
+    return String(parseOr());
   };
 
   function stripPrefix(val, pat, longest) {
@@ -555,7 +578,13 @@
     }
     // ${#var}
     var mLen = /^#([A-Za-z_][A-Za-z0-9_]*|\d+)$/.exec(body);
-    if (mLen) return String(this.getVar(mLen[1]).length);
+    if (mLen) {
+      if (this._opts.nounset && !this.hasVar(mLen[1])) {
+        this._nounsetErr = 'bash: ' + mLen[1] + ': unbound variable\n';
+        return '';
+      }
+      return String(this.getVar(mLen[1]).length);
+    }
     // ${arr[idx]} or ${arr[@]} or ${arr[*]}
     var mArr = /^([A-Za-z_][A-Za-z0-9_]*)\[([^\]]+)\]$/.exec(body);
     if (mArr) {
@@ -567,17 +596,26 @@
       if (arr) return (idx >= 0 && idx < arr.length) ? arr[idx] : '';
       return idx === 0 ? this.getVar(mArr[1]) : '';
     }
-    // ${var:-default}, ${var:=default}, ${var##pat}, ${var#pat}, ${var%%pat}, ${var%pat}
-    var mOp = /^([A-Za-z_][A-Za-z0-9_]*|\d+)(:-|:=|##|#|%%|%)(.*)$/.exec(body);
+    // ${var:-default}, ${var-default}, ${var:=default}, ${var##pat}, ${var#pat}, ${var%%pat}, ${var%pat}
+    var mOp = /^([A-Za-z_][A-Za-z0-9_]*|\d+)(:-|:=|-|##|#|%%|%)(.*)$/.exec(body);
     if (mOp) {
       var k = mOp[1], op = mOp[2], arg = this.expandVars(mOp[3]);
+      if (op === ':-') { var curD = this.getVar(k); return curD ? curD : arg; }
+      if (op === '-') { return this.hasVar(k) ? this.getVar(k) : arg; }
+      if (op === ':=') { var curA = this.getVar(k); if (!curA) this.setVar(k, arg); return curA ? curA : arg; }
+      if (this._opts.nounset && !this.hasVar(k)) {
+        this._nounsetErr = 'bash: ' + k + ': unbound variable\n';
+        return '';
+      }
       var cur = this.getVar(k);
-      if (op === ':-') return cur ? cur : arg;
-      if (op === ':=') { if (!cur) this.setVar(k, arg); return cur ? cur : arg; }
       if (op === '##') return stripPrefix(cur, arg, true);
       if (op === '#') return stripPrefix(cur, arg, false);
       if (op === '%%') return stripSuffix(cur, arg, true);
       if (op === '%') return stripSuffix(cur, arg, false);
+    }
+    if (this._opts.nounset && /^([A-Za-z_][A-Za-z0-9_]*|\d+)$/.test(body) && !this.hasVar(body)) {
+      this._nounsetErr = 'bash: ' + body + ': unbound variable\n';
+      return '';
     }
     return this.getVar(body);
   };
@@ -622,13 +660,21 @@
         }
       }
       if (nxt === '?' || nxt === '#' || nxt === '@' || nxt === '*' || nxt === '$' || nxt === '!' || (nxt >= '0' && nxt <= '9')) {
-        out += this.getVar(nxt);
+        if (nxt >= '1' && nxt <= '9' && this._opts.nounset && !this.hasVar(nxt)) {
+          this._nounsetErr = 'bash: ' + nxt + ': unbound variable\n';
+        } else {
+          out += this.getVar(nxt);
+        }
         i++;
         continue;
       }
       if (nxt && /[A-Za-z_]/.test(nxt)) {
         var m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(s.slice(i + 1));
-        out += this.getVar(m[0]);
+        if (this._opts.nounset && !this.hasVar(m[0])) {
+          this._nounsetErr = 'bash: ' + m[0] + ': unbound variable\n';
+        } else {
+          out += this.getVar(m[0]);
+        }
         i += m[0].length;
         continue;
       }
@@ -674,14 +720,19 @@
         });
         return uList;
       }
-      var expanded = this.expandToken(t);
-      var braced = expandBracesWord(expanded);
+      // Trong Bash, mở rộng ngoặc nhọn {a,b} diễn ra TRƯỚC mở rộng biến $var / $(...)
+      var bracedRaw = expandBracesWord(rawU);
+      var hasBareExpansion = t.parts && t.parts.some(function (p) { return !p.qtype && /\$(?:[A-Za-z_0-9@*{(\?#])/.test(p.v); });
       var finalWords = [];
       var self = this;
-      braced.forEach(function (bw) {
-        // Nếu là biến không nháy (có chứa khoảng trắng), tách từ như Bash
-        var hasBareVar = t.parts && t.parts.some(function (p) { return !p.qtype && /\$[A-Za-z_{]/.test(p.v); });
-        var pieces = (hasBareVar && /\s/.test(bw)) ? bw.trim().split(/\s+/).filter(Boolean) : [bw];
+      bracedRaw.forEach(function (rawPiece) {
+        var bw = self.expandVars(rawPiece);
+        var pieces;
+        if (hasBareExpansion) {
+          pieces = /\s/.test(bw) ? bw.trim().split(/\s+/).filter(Boolean) : (bw === '' ? [] : [bw]);
+        } else {
+          pieces = [bw];
+        }
         pieces.forEach(function (pc) {
           Array.prototype.push.apply(finalWords, self.glob(pc));
         });
@@ -712,27 +763,53 @@
     return this._opts.nullglob ? [] : [arg];
   };
 
-  // Phân tích khối nhiều dòng kèm heredoc (<< 'EOF')
+  // Tìm toán tử heredoc (<< hoặc <<-, KHÔNG khớp <<<) ngoài dấu nháy ở bất kỳ vị trí nào trên dòng
+  function findHeredocInLine(ln) {
+    if (/^\s*#/.test(ln)) return null;
+    var q = null;
+    for (var i = 0; i < ln.length; i++) {
+      var c = ln[i];
+      if (q) {
+        if (q === '"' && c === '\\' && i + 1 < ln.length) { i++; continue; }
+        if (c === q) q = null;
+        continue;
+      }
+      if (c === '"' || c === "'") { q = c; continue; }
+      if (c === '#' && (i === 0 || /\s/.test(ln[i - 1]))) break;
+      if (c === '<' && ln[i + 1] === '<' && ln[i - 1] !== '<' && ln[i + 2] !== '<') {
+        var m = /^<<(-?)\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\2/.exec(ln.slice(i));
+        if (m) {
+          return {
+            index: i,
+            length: m[0].length,
+            stripTab: m[1] === '-',
+            quoted: !!m[2],
+            delim: m[3]
+          };
+        }
+      }
+    }
+    return null;
+  }
+
+  // Phân tích khối nhiều dòng kèm heredoc (<< 'EOF' đặt trước hay sau > file đều được)
   function parseSourceItems(src) {
     var rawLines = src.replace(/\r\n?/g, '\n').split('\n');
     var items = [];
     for (var i = 0; i < rawLines.length; i++) {
       var ln = rawLines[i];
-      var hd = /<<(-?)\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\2\s*$/.exec(ln);
-      if (hd && !/^\s*#/.test(ln)) {
-        var stripTab = hd[1] === '-';
-        var quoted = !!hd[2];
-        var delim = hd[3];
-        var cmdPart = ln.slice(0, hd.index).trim();
+      var hd = findHeredocInLine(ln);
+      if (hd) {
+        var cmdPart = (ln.slice(0, hd.index) + ' ' + ln.slice(hd.index + hd.length)).trim();
         var bodyLines = [];
         i++;
         while (i < rawLines.length) {
-          var check = stripTab ? rawLines[i].replace(/^\t+/, '') : rawLines[i];
-          if (check === delim) break;
+          var check = hd.stripTab ? rawLines[i].replace(/^\t+/, '') : rawLines[i];
+          if (check === hd.delim) break;
           bodyLines.push(check);
           i++;
         }
-        items.push({ line: cmdPart, heredoc: bodyLines.join('\n') + (bodyLines.length ? '\n' : ''), hdQuoted: quoted });
+        items.push({ line: cmdPart, heredoc: bodyLines.join('\n') + (bodyLines.length ? '\n' : ''), hdQuoted: hd.quoted });
       } else {
         items.push({ line: ln, heredoc: null, hdQuoted: false });
       }
@@ -740,13 +817,91 @@
     return items;
   }
 
-  // Tách 1 dòng có chứa từ khóa khối (if ...; then ...; fi | for ...; do ...; done | case ... esac | fn() { ... })
+  // Phân tích mẫu case: tách pattern và phần lệnh sau dấu ')' không nằm trong nháy
+  function splitCaseHeader(cl) {
+    var q = null, start = cl[0] === '(' ? 1 : 0;
+    for (var i = start; i < cl.length; i++) {
+      var c = cl[i];
+      if (q) {
+        if (q === '"' && c === '\\' && i + 1 < cl.length) { i++; continue; }
+        if (c === q) q = null;
+        continue;
+      }
+      if (c === "'" || c === '"') { q = c; continue; }
+      if (c === '\\' && i + 1 < cl.length) { i++; continue; }
+      if (c === ')') return { rawPat: cl.slice(start, i), tail: cl.slice(i + 1) };
+    }
+    return null;
+  }
+
+  function splitCasePatterns(rawPat) {
+    var pats = [], cur = '', q = null;
+    for (var i = 0; i < rawPat.length; i++) {
+      var c = rawPat[i];
+      if (q) {
+        if (q === '"' && c === '\\' && i + 1 < rawPat.length) { cur += c + rawPat[++i]; continue; }
+        if (c === q) q = null;
+        cur += c; continue;
+      }
+      if (c === "'" || c === '"') { q = c; cur += c; continue; }
+      if (c === '\\' && i + 1 < rawPat.length) { cur += c + rawPat[++i]; continue; }
+      if (c === '|') { pats.push(cur.trim()); cur = ''; continue; }
+      cur += c;
+    }
+    pats.push(cur.trim());
+    return pats;
+  }
+
+  function casePatToRegex(rawPat) {
+    var re = '^', q = null;
+    for (var k = 0; k < rawPat.length; k++) {
+      var ch = rawPat[k];
+      if (q) {
+        if (q === '"' && ch === '\\' && k + 1 < rawPat.length) {
+          re += rawPat[++k].replace(/[.+^${}()|[\]\\*?]/g, '\\$&');
+          continue;
+        }
+        if (ch === q) { q = null; continue; }
+        re += ch.replace(/[.+^${}()|[\]\\*?]/g, '\\$&');
+      } else {
+        if (ch === "'" || ch === '"') { q = ch; continue; }
+        if (ch === '\\' && k + 1 < rawPat.length) {
+          re += rawPat[++k].replace(/[.+^${}()|[\]\\*?]/g, '\\$&');
+        } else if (ch === '*') re += '.*';
+        else if (ch === '?') re += '.';
+        else re += ch.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+      }
+    }
+    return new RegExp(re + '$');
+  }
+
+  function lineHasCompoundKeyword(t) {
+    var q = null, paren = 0;
+    for (var i = 0; i < t.length; i++) {
+      var c = t[i];
+      if (q) {
+        if (q === '"' && c === '\\' && i + 1 < t.length) { i++; continue; }
+        if (c === q) q = null;
+        continue;
+      }
+      if (c === '"' || c === "'") { q = c; continue; }
+      if (c === '#' && (i === 0 || /\s/.test(t[i - 1]))) break;
+      if (c === '(') { paren++; continue; }
+      if (c === ')') { if (paren > 0) paren--; continue; }
+      if (paren === 0 && (i === 0 || /[;\s|&]/.test(t[i - 1]))) {
+        var sub = t.slice(i);
+        if (/^(if|elif|for|while|until|case)\s/.test(sub)) return true;
+        if (/^(?:function\s+)?[A-Za-z_][A-Za-z0-9_]*\s*(?:\(\s*\))?\s*\{/.test(sub) && i === 0) return true;
+      }
+    }
+    return false;
+  }
+
+  // Tách 1 dòng có chứa từ khóa khối (if ...; then ...; fi | for ...; do ...; done | cmd | while ... | fn() { ... })
   function expandOneLineBlock(line) {
     var t = line.trim();
-    if (!/^(if|elif|for|while|until|case)\b/.test(t) && !/^[A-Za-z_][A-Za-z0-9_]*\s*\(\s*\)\s*\{/.test(t) && !/^function\s+[A-Za-z_][A-Za-z0-9_]*\s*(\(\s*\))?\s*\{/.test(t)) {
-      return [t];
-    }
-    var out = [], cur = '', q = null, paren = 0;
+    if (!lineHasCompoundKeyword(t)) return [t];
+    var out = [], cur = '', q = null, paren = 0, grpBrace = 0;
     for (var i = 0; i < t.length; i++) {
       var c = t[i];
       if (q) {
@@ -757,29 +912,34 @@
       if (c === '"' || c === "'") { q = c; cur += c; continue; }
       if (c === '(') { paren++; cur += c; continue; }
       if (c === ')') { if (paren > 0) paren--; cur += c; continue; }
-      if (c === ';' && t[i + 1] === ';') {
+      if (c === ';' && t[i + 1] === ';' && paren === 0 && grpBrace === 0) {
         cur += ';;'; i++;
         if (cur.trim()) out.push(cur.trim());
         cur = ''; continue;
       }
-      if (c === ';' && paren === 0) {
+      if (c === ';' && paren === 0 && grpBrace === 0) {
         if (cur.trim()) out.push(cur.trim());
         cur = ''; continue;
       }
       if (c === '{' && paren === 0 && /^(function\s+)?[A-Za-z_][A-Za-z0-9_]*\s*(\(\s*\))?\s*$/.test(cur)) {
         out.push(cur.trim() + ' {'); cur = ''; continue;
       }
-      if (c === '}' && paren === 0 && cur.trim() === '') {
+      if (c === '{' && paren === 0 && (cur === '' || /[\s;&|]$/.test(cur)) && (i + 1 === t.length || /\s/.test(t[i + 1]))) {
+        grpBrace++; cur += c; continue;
+      }
+      if (c === '}' && paren === 0 && grpBrace > 0) {
+        grpBrace--; cur += c; continue;
+      }
+      if (c === '}' && paren === 0 && grpBrace === 0 && cur.trim() === '') {
         out.push('}'); continue;
       }
-      if (c === '}' && paren === 0 && /;\s*$/.test(cur)) {
+      if (c === '}' && paren === 0 && grpBrace === 0 && /;\s*$/.test(cur)) {
         if (cur.trim()) out.push(cur.trim());
         out.push('}'); cur = ''; continue;
       }
       cur += c;
     }
     if (cur.trim()) out.push(cur.trim());
-    // Tách thêm các từ khóa dẫn đầu: "then echo x" -> ["then", "echo x"], "do echo x" -> ["do", "echo x"], "else echo x" -> ["else", "echo x"]
     var norm = [];
     out.forEach(function (seg) {
       var m = /^(then|do|else)\s+(.+)$/.exec(seg);
@@ -795,12 +955,11 @@
 
   function hasCompoundSyntax(src) {
     var trimmed = src.trim();
-    if (/<<-?\s*['"]?[A-Za-z_]/.test(src)) return true;
     if (src.indexOf('\n') >= 0) return true;
-    return /^(if|for|while|until|case)\b/.test(trimmed) ||
-      /^[A-Za-z_][A-Za-z0-9_]*\s*\(\s*\)\s*\{/.test(trimmed) ||
-      /^function\s+[A-Za-z_][A-Za-z0-9_]*/.test(trimmed) ||
-      /^\(\(.*\)\)$/.test(trimmed);
+    if (findHeredocInLine(trimmed)) return true;
+    if (lineHasCompoundKeyword(trimmed)) return true;
+    if (/^\(\(.*\)\)$/.test(trimmed)) return true;
+    return false;
   }
 
   P.run = function (line, opts) {
@@ -850,6 +1009,79 @@
       var it = items[i];
       var s = it.line.trim();
       if (!s || s[0] === '#') continue;
+
+      // 0) Khối gom lệnh nhiều dòng: { ... } [> file | >> file | | cmd]
+      if (s === '{') {
+        var grpEnd = -1, gDepth = 1;
+        for (var gk = i + 1; gk < end; gk++) {
+          var gl = items[gk].line.trim();
+          if (!gl || gl[0] === '#') continue;
+          if (gl === '{' || /\{\s*$/.test(gl)) gDepth++;
+          if (/^\}/.test(gl)) {
+            gDepth--;
+            if (gDepth === 0) { grpEnd = gk; break; }
+          }
+        }
+        if (grpEnd < 0) {
+          err += 'bash: syntax error: unexpected end of file (missing `}\')\n';
+          self.lastCode = 2;
+          return { out: out, err: err, code: 2, clear: didClear };
+        }
+        var gRes = self.execBlock(items, i + 1, grpEnd);
+        var closeTail = items[grpEnd].line.trim().slice(1).trim();
+        var gOut = gRes.out || '', gErr = gRes.err || '', gCode = gRes.code != null ? gRes.code : 0;
+        if (closeTail) {
+          if (closeTail[0] === '|') {
+            var pipeRest = closeTail.slice(1).trim();
+            var pRes = self.runSimpleLine(pipeRest, { noHistory: true, initStdin: gOut });
+            gOut = pRes.out || '';
+            gErr += pRes.err || '';
+            gCode = self._opts.pipefail && gCode !== 0 ? gCode : (pRes.code != null ? pRes.code : 0);
+          } else {
+            var rToks = tokenize(closeTail);
+            if (rToks.toks) {
+              var gRedirOut = null, gRedirErr = null, gMergeErrToFile = false, gMergeErrToOut = false, gErrNull = false;
+              for (var rti = 0; rti < rToks.toks.length; rti++) {
+                var rt = rToks.toks[rti];
+                if (rt.t !== 'op') continue;
+                if (rt.v === '2>/dev/null') { gErrNull = true; continue; }
+                if (rt.v === '2>&1') { if (gRedirOut) gMergeErrToFile = true; else gMergeErrToOut = true; continue; }
+                var rNext = rToks.toks[rti + 1];
+                if (!rNext || rNext.t !== 'w') continue;
+                var rp = self.expandToken(rNext);
+                if (rt.v === '>' || rt.v === '>>') gRedirOut = { mode: rt.v, path: rp };
+                else if (rt.v === '2>' || rt.v === '2>>') gRedirErr = { mode: rt.v === '2>>' ? '>>' : '>', path: rp };
+                else if (rt.v === '&>' || rt.v === '&>>') { gRedirOut = { mode: rt.v === '&>>' ? '>>' : '>', path: rp }; gMergeErrToFile = true; }
+                rti++;
+              }
+              if (gErrNull) gErr = '';
+              if (gMergeErrToFile && gErr) { gOut += gErr; gErr = ''; }
+              if (gRedirErr) {
+                if (gRedirErr.path !== '/dev/null') {
+                  var gwe = self.writeFile(gRedirErr.path, gErr, gRedirErr.mode === '>>');
+                  if (gwe) { gErr = gwe; gCode = 1; } else gErr = '';
+                } else gErr = '';
+              }
+              if (gRedirOut) {
+                if (gRedirOut.path === '/dev/null') gOut = '';
+                else {
+                  var gwo = self.writeFile(gRedirOut.path, gOut, gRedirOut.mode === '>>');
+                  if (gwo) { gErr += gwo; gCode = 1; }
+                  gOut = '';
+                }
+              }
+              if (gMergeErrToOut && gErr) { gOut += gErr; gErr = ''; }
+            }
+          }
+        }
+        mergeRes({ out: gOut, err: gErr, code: gCode, clear: gRes.clear });
+        self.lastCode = code;
+        if (gRes.exit || gRes.ret || gRes.brk || gRes.cont) {
+          return { out: out, err: err, code: code, clear: didClear, exit: gRes.exit, ret: gRes.ret, brk: gRes.brk, cont: gRes.cont };
+        }
+        i = grpEnd;
+        continue;
+      }
 
       // 1) Định nghĩa hàm: name() { ... } hoặc function name { ... }
       var fnM = /^(?:function\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(\s*\))?\s*\{(.*)$/.exec(s);
@@ -989,23 +1221,35 @@
         continue;
       }
 
-      // 4) while / until ... do ... done [< file]
-      if (/^(while|until)\s+/.test(s)) {
-        var isUntil = /^until\s+/.test(s);
-        var wDoneIdx = findMatching(i, /^(for|while|until)\s+/, /^done(\s|<|;|$)/);
+      // 4) [producer |] while / until ... do ... done [< file | <<< str]
+      var pipeWhileM = /^(.+?)\s*\|\s*(while|until)\s+(.+)$/.exec(s);
+      if (/^(while|until)\s+/.test(s) || pipeWhileM) {
+        var isUntil = pipeWhileM ? (pipeWhileM[2] === 'until') : /^until\s+/.test(s);
+        var wDoneIdx = findMatching(i, /^(?:.+\|\s*)?(for|while|until)\s+/, /^done(\s|<|;|$)/);
         if (wDoneIdx < 0) {
           err += 'bash: syntax error: unexpected end of file (missing `done\')\n';
           self.lastCode = 2;
           return { out: out, err: err, code: 2, clear: didClear };
         }
-        var wCond = s.replace(/^(while|until)\s+/, '').replace(/;\s*do\s*$/, '').trim();
+        var wCondRaw = pipeWhileM ? pipeWhileM[3] : s.replace(/^(while|until)\s+/, '');
+        var wCond = wCondRaw.replace(/;\s*do\s*$/, '').trim();
         var wBodyStart = i + 1;
         if (wBodyStart < wDoneIdx && items[wBodyStart].line.trim() === 'do') wBodyStart++;
-        // Hỗ trợ `done < "$file"` cho mẫu `while IFS= read -r line; do ... done < file`
+        // Hỗ trợ `producer | while read`, `done <<< "str"` và `done < "$file"`
         var doneLine = items[wDoneIdx].line.trim();
-        var inRedirM = /^done\s*<\s*(.+)$/.exec(doneLine);
+        var hereRedirM = /^done\s*<<<\s*(.+)$/.exec(doneLine);
+        var inRedirM = !hereRedirM ? /^done\s*<\s*(.+)$/.exec(doneLine) : null;
         var feedLines = null;
-        if (inRedirM) {
+        if (pipeWhileM) {
+          var prRes = self.run(pipeWhileM[1].trim(), { noHistory: true });
+          err += prRes.err || '';
+          feedLines = (prRes.out || '').replace(/\r\n?/g, '\n').split('\n');
+          if (feedLines.length && feedLines[feedLines.length - 1] === '') feedLines.pop();
+        } else if (hereRedirM) {
+          var hTk = tokenize(hereRedirM[1].trim());
+          var hText = (hTk.toks && hTk.toks[0]) ? self.expandToken(hTk.toks[0]) : '';
+          feedLines = hText.replace(/\r\n?/g, '\n').split('\n');
+        } else if (inRedirM) {
           var rTk = tokenize(inRedirM[1].trim());
           var fPath = (rTk.toks && rTk.toks[0]) ? self.expandToken(rTk.toks[0]) : '';
           var rf = self.readUserFile(fPath, 'bash');
@@ -1046,17 +1290,17 @@
         var wordRaw = cM ? cM[1].trim() : '';
         var wTk = tokenize(wordRaw);
         var caseVal = (wTk.toks && wTk.toks[0]) ? self.expandToken(wTk.toks[0]) : '';
-        // Phân tích từng nhánh pat) ... ;;
+        // Phân tích từng nhánh pat) ... ;; (giữ nguyên trích dẫn như '*')
         var matchedCase = false;
         var ci = i + 1;
         while (ci < esacIdx) {
           var cl = items[ci].line.trim();
           if (!cl || cl[0] === '#') { ci++; continue; }
-          var patM = /^\(?([^)]+)\)\s*(.*)$/.exec(cl);
-          if (!patM) { ci++; continue; }
-          var pats = patM[1].split('|').map(function (p) { return p.trim().replace(/^['"]|['"]$/g, ''); });
+          var hdr = splitCaseHeader(cl);
+          if (!hdr) { ci++; continue; }
+          var pats = splitCasePatterns(hdr.rawPat);
           var armItems = [];
-          var tail = patM[2].trim();
+          var tail = hdr.tail.trim();
           var endsHere = /;;\s*$/.test(tail);
           if (tail) armItems.push({ line: tail.replace(/;;\s*$/, '').trim(), heredoc: null, hdQuoted: false });
           if (!endsHere) {
@@ -1072,7 +1316,7 @@
               ci++;
             }
           }
-          if (!matchedCase && pats.some(function (p) { return globToRegex(p).test(caseVal); })) {
+          if (!matchedCase && pats.some(function (p) { return casePatToRegex(p).test(caseVal); })) {
             matchedCase = true;
             var armRes = self.execBlock(armItems, 0, armItems.length);
             mergeRes(armRes);
@@ -1101,18 +1345,61 @@
       // 8) Dòng lệnh thường (kèm heredoc nếu có)
       var hdStdin = null;
       if (it.heredoc != null) {
-        hdStdin = it.hdQuoted ? it.heredoc : self.expandVars(it.heredoc);
+        if (it.hdQuoted) {
+          hdStdin = it.heredoc;
+        } else {
+          var escHd = it.heredoc.replace(/\\\\/g, '\u0002').replace(/\\\$/g, '\u0001$');
+          hdStdin = self.expandVars(escHd).replace(/\u0002/g, '\\');
+        }
       }
       var res = self.runSimpleLine(s, { noHistory: true, initStdin: hdStdin });
       mergeRes(res);
-      if (res.exit || res.ret) {
-        return { out: out, err: err, code: code, clear: didClear, exit: res.exit, ret: res.ret };
+      if (res.exit || res.ret || res.brk || res.cont) {
+        return { out: out, err: err, code: code, clear: didClear, exit: res.exit, ret: res.ret, brk: res.brk, cont: res.cont };
       }
       if (self._opts.errexit && code !== 0) {
         return { out: out, err: err, code: code, clear: didClear, exit: true };
       }
     }
     return { out: out, err: err, code: code, clear: didClear };
+  };
+
+  P.runChainTokens = function (toks, initStdin) {
+    // Tách theo ; && || (KHÔNG tách bên trong [[ ... ]] hoặc nhóm { ... })
+    var chains = [], curTokens = [], lastSep = null, inDblBracket = false, braceDepth = 0;
+    toks.forEach(function (t) {
+      if (t.t === 'w' && !t.quoted && t.v === '[[') inDblBracket = true;
+      else if (t.t === 'w' && !t.quoted && t.v === ']]') inDblBracket = false;
+      else if (t.t === 'w' && !t.quoted && t.v === '{' && !inDblBracket) braceDepth++;
+      else if (t.t === 'w' && !t.quoted && t.v === '}' && !inDblBracket && braceDepth > 0) braceDepth--;
+      if (t.t === 'sep' && !inDblBracket && braceDepth === 0) {
+        chains.push({ sep: lastSep, toks: curTokens });
+        curTokens = [];
+        lastSep = t.v;
+      } else {
+        curTokens.push(t);
+      }
+    });
+    if (curTokens.length || lastSep) chains.push({ sep: lastSep, toks: curTokens });
+
+    var totalOut = '', totalErr = '', lastCode = 0, didClear = false, didExit = false, didRet = false, didBrk = false, didCont = false;
+    for (var c = 0; c < chains.length; c++) {
+      var item = chains[c];
+      if (!item.toks.length) continue;
+      if (item.sep === '&&' && lastCode !== 0) continue;
+      if (item.sep === '||' && lastCode === 0) continue;
+      var res = this.runPipeline(item.toks, c === 0 ? initStdin : null);
+      if (res.clear) { totalOut = ''; totalErr = ''; didClear = true; }
+      totalOut += res.out || '';
+      totalErr += res.err || '';
+      lastCode = res.code != null ? res.code : (res.err ? 1 : 0);
+      this.lastCode = lastCode;
+      if (res.exit) { didExit = true; break; }
+      if (res.ret) { didRet = true; break; }
+      if (res.brk) { didBrk = true; break; }
+      if (res.cont) { didCont = true; break; }
+    }
+    return { out: totalOut, err: totalErr, code: lastCode, clear: didClear, exit: didExit, ret: didRet, brk: didBrk, cont: didCont };
   };
 
   P.runSimpleLine = function (line, opts) {
@@ -1146,38 +1433,7 @@
 
     var tk = tokenize(line);
     if (tk.error) { this.lastCode = 2; return { out: '', err: 'bash: ' + tk.error + '\n', code: 2 }; }
-
-    // Tách theo ; && || (nhưng KHÔNG tách && || bên trong [[ ... ]])
-    var chains = [], curTokens = [], lastSep = null, inDblBracket = false;
-    tk.toks.forEach(function (t) {
-      if (t.t === 'w' && t.v === '[[') inDblBracket = true;
-      if (t.t === 'w' && t.v === ']]') inDblBracket = false;
-      if (t.t === 'sep' && !inDblBracket) {
-        chains.push({ sep: lastSep, toks: curTokens });
-        curTokens = [];
-        lastSep = t.v;
-      } else {
-        curTokens.push(t);
-      }
-    });
-    if (curTokens.length || lastSep) chains.push({ sep: lastSep, toks: curTokens });
-
-    var totalOut = '', totalErr = '', lastCode = 0, didClear = false, didExit = false, didRet = false;
-    for (var c = 0; c < chains.length; c++) {
-      var item = chains[c];
-      if (!item.toks.length) continue;
-      if (item.sep === '&&' && lastCode !== 0) continue;
-      if (item.sep === '||' && lastCode === 0) continue;
-      var res = this.runPipeline(item.toks, c === 0 && opts ? opts.initStdin : null);
-      if (res.clear) { totalOut = ''; totalErr = ''; didClear = true; }
-      totalOut += res.out || '';
-      totalErr += res.err || '';
-      lastCode = res.code != null ? res.code : (res.err ? 1 : 0);
-      this.lastCode = lastCode;
-      if (res.exit) { didExit = true; break; }
-      if (res.ret) { didRet = true; break; }
-    }
-    return { out: totalOut, err: totalErr, code: lastCode, clear: didClear, exit: didExit, ret: didRet };
+    return this.runChainTokens(tk.toks, opts ? opts.initStdin : null);
   };
 
   P.execScript = function (path, requireExec, scriptArgs, scriptOpts) {
@@ -1220,8 +1476,8 @@
         expandOneLineBlock(it.line).forEach(function (sl) { items.push({ line: sl, heredoc: null, hdQuoted: false }); });
       });
       if (scriptOpts.checkOnly) {
-        // Kiểm tra cú pháp cơ bản (-n): đếm cặp if/fi, for/while/until/done, case/esac, quotes
-        var dIf = 0, dLoop = 0, dCase = 0;
+        // Kiểm tra cú pháp cơ bản (-n): đếm cặp if/fi, for/while/until/done, case/esac, {/}, quotes
+        var dIf = 0, dLoop = 0, dCase = 0, dBrace = 0;
         for (var ci = 0; ci < items.length; ci++) {
           var cl = items[ci].line.trim();
           if (!cl || cl[0] === '#') continue;
@@ -1229,14 +1485,17 @@
           if (chk.error) return { out: '', err: path + ': line ' + (ci + 1) + ': ' + chk.error + '\n', code: 2 };
           if (/^if\s+/.test(cl)) dIf++;
           if (/^fi(\s|;|$)/.test(cl)) dIf--;
-          if (/^(for|while|until)\s+/.test(cl)) dLoop++;
+          if (/^(?:.+\|\s*)?(for|while|until)\s+/.test(cl)) dLoop++;
           if (/^done(\s|<|;|$)/.test(cl)) dLoop--;
           if (/^case\s+/.test(cl)) dCase++;
           if (/^esac(\s|;|$)/.test(cl)) dCase--;
+          if (cl === '{' || /^(?:function\s+)?[A-Za-z_][A-Za-z0-9_]*\s*(?:\(\s*\))?\s*\{\s*$/.test(cl)) dBrace++;
+          if (/^\}/.test(cl)) dBrace--;
         }
         if (dIf !== 0) return { out: '', err: path + ': syntax error: unexpected end of file (missing fi)\n', code: 2 };
         if (dLoop !== 0) return { out: '', err: path + ': syntax error: unexpected end of file (missing done)\n', code: 2 };
         if (dCase !== 0) return { out: '', err: path + ': syntax error: unexpected end of file (missing esac)\n', code: 2 };
+        if (dBrace !== 0) return { out: '', err: path + ": syntax error: unexpected end of file (missing `}')\n", code: 2 };
         return { out: '', err: '', code: 0 };
       }
       var res = this.execBlock(items, 0, items.length);
@@ -1287,15 +1546,92 @@
   }
 
   P.runPipeline = function (toks, initStdin) {
-    var segs = [[]];
-    toks.forEach(function (t) { if (t.t === 'op' && t.v === '|') segs.push([]); else segs[segs.length - 1].push(t); });
+    var segs = [[]], pBrace = 0;
+    toks.forEach(function (t) {
+      if (t.t === 'w' && !t.quoted && t.v === '{') pBrace++;
+      else if (t.t === 'w' && !t.quoted && t.v === '}' && pBrace > 0) pBrace--;
+      if (t.t === 'op' && t.v === '|' && pBrace === 0) segs.push([]);
+      else segs[segs.length - 1].push(t);
+    });
     var stdin = initStdin != null ? initStdin : null, errAll = '', out = '', code = 0, pipeFailedCode = 0;
     for (var s = 0; s < segs.length; s++) {
-      var seg = segs[s], words = [], redirOut = null, redirErr = null, errNull = false, mergeErrToOut = false, mergeOutToErr = false, redirIn = null, hereStr = null;
+      this._nounsetErr = '';
+      var seg = segs[s], words = [], redirOut = null, redirErr = null, errNull = false, mergeErrToFile = false, mergeErrToStdout = false, mergeOutToErr = false, redirIn = null, hereStr = null;
+
+      // Hỗ trợ nhóm lệnh nội dòng: { cmd1; cmd2; } [> file | 2>&1 ...]
+      if (seg.length && seg[0].t === 'w' && !seg[0].quoted && seg[0].v === '{') {
+        var bDepth = 0, closeIdx = -1;
+        for (var bi = 0; bi < seg.length; bi++) {
+          if (seg[bi].t === 'w' && !seg[bi].quoted && seg[bi].v === '{') bDepth++;
+          else if (seg[bi].t === 'w' && !seg[bi].quoted && seg[bi].v === '}') {
+            bDepth--;
+            if (bDepth === 0) { closeIdx = bi; break; }
+          }
+        }
+        if (closeIdx < 0) return { out: '', err: "bash: syntax error: unexpected end of file (missing `}')\n", code: 2 };
+        var innerToks = seg.slice(1, closeIdx);
+        for (var riG = closeIdx + 1; riG < seg.length; riG++) {
+          var tg = seg[riG];
+          if (tg.t !== 'op') continue;
+          if (tg.v === '2>/dev/null') { errNull = true; continue; }
+          if (tg.v === '2>&1') { if (redirOut) mergeErrToFile = true; else mergeErrToStdout = true; continue; }
+          if (tg.v === '>&2') { mergeOutToErr = true; continue; }
+          var ng = seg[riG + 1];
+          if (!ng || ng.t !== 'w') return { out: '', err: "bash: syntax error near unexpected token `newline'\n", code: 2 };
+          var rpg = this.expandToken(ng);
+          if (tg.v === '>' || tg.v === '>>') redirOut = { mode: tg.v, path: rpg };
+          else if (tg.v === '2>' || tg.v === '2>>') redirErr = { mode: tg.v === '2>>' ? '>>' : '>', path: rpg };
+          else if (tg.v === '&>' || tg.v === '&>>') { redirOut = { mode: tg.v === '&>>' ? '>>' : '>', path: rpg }; mergeErrToFile = true; }
+          else if (tg.v === '<') redirIn = rpg;
+          else if (tg.v === '<<<') hereStr = rpg + '\n';
+          riG++;
+        }
+        var gStdin = stdin;
+        if (hereStr != null) gStdin = hereStr;
+        else if (redirIn != null) {
+          var rfG = this.readUserFile(redirIn, 'bash');
+          if (rfG.err) return { out: '', err: errAll + rfG.err, code: 1 };
+          gStdin = rfG.content;
+        }
+        var rGrp = this.runChainTokens(innerToks, gStdin);
+        var segErrG = rGrp.err || '';
+        out = rGrp.out || '';
+        code = rGrp.code != null ? rGrp.code : (segErrG ? 1 : 0);
+        if (code !== 0) pipeFailedCode = code;
+        if (mergeOutToErr && out) { segErrG += out; out = ''; }
+        if (errNull) segErrG = '';
+        if (mergeErrToFile && segErrG) { out += segErrG; segErrG = ''; }
+        if (redirErr) {
+          if (redirErr.path !== '/dev/null') {
+            var weg = this.writeFile(redirErr.path, segErrG, redirErr.mode === '>>');
+            if (weg) { errAll += weg; code = 1; }
+          }
+          segErrG = '';
+        }
+        if (redirOut) {
+          if (redirOut.path === '/dev/null') out = '';
+          else {
+            var wog = this.writeFile(redirOut.path, out, redirOut.mode === '>>');
+            if (wog) { errAll += wog; code = 1; }
+            out = '';
+          }
+        }
+        if (mergeErrToStdout && segErrG) { out += segErrG; segErrG = ''; }
+        errAll += segErrG;
+        if (rGrp.clear) return { out: '', err: errAll, clear: true, code: 0 };
+        if (rGrp.exit) return { out: out, err: errAll, code: code, exit: true };
+        if (rGrp.ret) return { out: out, err: errAll, code: code, ret: true };
+        if (rGrp.brk) return { out: out, err: errAll, code: code, brk: true };
+        if (rGrp.cont) return { out: out, err: errAll, code: code, cont: true };
+        stdin = out;
+        continue;
+      }
+
       if (seg.length && seg.every(isAssignTok)) {
         var assignErr = '';
         for (var ai = 0; ai < seg.length; ai++) {
           var av = this.expandToken(seg[ai]), eq = av.indexOf('=');
+          if (this._nounsetErr) return { out: '', err: errAll + this._nounsetErr, code: 1, exit: true };
           assignErr += this.setVar(av.slice(0, eq), av.slice(eq + 1));
         }
         out = ''; code = assignErr ? 1 : 0; errAll += assignErr; stdin = ''; continue;
@@ -1305,31 +1641,36 @@
       var startIdx = 0;
       while (startIdx < seg.length && isAssignTok(seg[startIdx])) {
         var pav = this.expandToken(seg[startIdx]), peq = pav.indexOf('=');
+        if (this._nounsetErr) return { out: '', err: errAll + this._nounsetErr, code: 1, exit: true };
         prefixAssigns.push([pav.slice(0, peq), pav.slice(peq + 1)]);
         startIdx++;
       }
-      var hasExplicitOutFirst = false;
       for (var i = startIdx; i < seg.length; i++) {
         var t = seg[i];
         if (t.t === 'op') {
           if (t.v === '2>/dev/null') { errNull = true; continue; }
-          if (t.v === '2>&1') { mergeErrToOut = true; continue; }
+          if (t.v === '2>&1') {
+            if (redirOut) mergeErrToFile = true;
+            else mergeErrToStdout = true;
+            continue;
+          }
           if (t.v === '>&2') { mergeOutToErr = true; continue; }
           var nxt = seg[i + 1];
           if (!nxt || nxt.t !== 'w') return { out: '', err: "bash: syntax error near unexpected token `newline'\n", code: 2 };
           var rpath = this.expandToken(nxt);
-          if (t.v === '>' || t.v === '>>') { redirOut = { mode: t.v, path: rpath }; hasExplicitOutFirst = true; }
+          if (this._nounsetErr) return { out: '', err: errAll + this._nounsetErr, code: 1, exit: true };
+          if (t.v === '>' || t.v === '>>') { redirOut = { mode: t.v, path: rpath }; }
           else if (t.v === '2>' || t.v === '2>>') { redirErr = { mode: t.v === '2>>' ? '>>' : '>', path: rpath }; }
           else if (t.v === '&>' || t.v === '&>>') {
             var md = t.v === '&>>' ? '>>' : '>';
             redirOut = { mode: md, path: rpath };
-            mergeErrToOut = true;
-            hasExplicitOutFirst = true;
+            mergeErrToFile = true;
           } else if (t.v === '<') { redirIn = rpath; }
           else if (t.v === '<<<') { hereStr = rpath + '\n'; }
           i++;
         } else {
           Array.prototype.push.apply(words, this.expandTokenMulti(t));
+          if (this._nounsetErr) return { out: '', err: errAll + this._nounsetErr, code: 1, exit: true };
         }
       }
       if (!words.length) return { out: '', err: "bash: syntax error near unexpected token `|'\n", code: 2 };
@@ -1377,9 +1718,7 @@
 
       if (mergeOutToErr && out) { segErr += out; out = ''; }
       if (errNull) segErr = '';
-      else if (mergeErrToOut && segErr) {
-        if (hasExplicitOutFirst || !redirOut) { out += segErr; segErr = ''; }
-      }
+      if (mergeErrToFile && segErr) { out += segErr; segErr = ''; }
       if (redirErr) {
         if (redirErr.path !== '/dev/null') {
           var we = this.writeFile(redirErr.path, segErr, redirErr.mode === '>>');
@@ -1387,10 +1726,6 @@
         }
         segErr = '';
       }
-      errAll += segErr;
-      if (r.clear) return { out: '', err: errAll, clear: true, code: 0 };
-      if (r.exit) return { out: out, err: errAll, code: code, exit: true };
-      if (r.ret) return { out: out, err: errAll, code: code, ret: true };
       if (redirOut) {
         if (redirOut.path === '/dev/null') { out = ''; }
         else {
@@ -1399,6 +1734,13 @@
           out = '';
         }
       }
+      if (mergeErrToStdout && segErr) { out += segErr; segErr = ''; }
+      errAll += segErr;
+      if (r.clear) return { out: '', err: errAll, clear: true, code: 0 };
+      if (r.exit) return { out: out, err: errAll, code: code, exit: true };
+      if (r.ret) return { out: out, err: errAll, code: code, ret: true };
+      if (r.brk) return { out: out, err: errAll, code: code, brk: true };
+      if (r.cont) return { out: out, err: errAll, code: code, cont: true };
       stdin = out;
     }
     var finalCode = (this._opts.pipefail && segs.length > 1 && pipeFailedCode !== 0) ? pipeFailedCode : code;
@@ -1616,32 +1958,64 @@
     },
 
     read: function (a, stdin) {
-      var rest = [], i = 0;
+      var rest = [], i = 0, self = this;
       while (i < a.length) {
         if (a[i] === '-p' || a[i] === '-t') { i += 2; continue; }
         if (a[i][0] === '-') { i++; continue; }
         rest.push(a[i]); i++;
       }
+      function clearTargets() {
+        if (!rest.length) self.setVar('REPLY', '');
+        else rest.forEach(function (v) { self.setVar(v, ''); });
+      }
       var rawLine = null;
       if (this._lineFeed) {
-        if (this._lineFeed.idx >= this._lineFeed.lines.length) return { out: '', code: 1 };
+        if (this._lineFeed.idx >= this._lineFeed.lines.length) {
+          clearTargets();
+          return { out: '', code: 1 };
+        }
         rawLine = this._lineFeed.lines[this._lineFeed.idx++];
-      } else if (stdin != null) {
+      } else if (stdin != null && stdin.length > 0) {
         var firstNl = stdin.indexOf('\n');
         rawLine = firstNl >= 0 ? stdin.slice(0, firstNl) : stdin;
       } else {
+        clearTargets();
         return { out: '', code: 1 };
       }
+      var hasIfs = Object.prototype.hasOwnProperty.call(this.vars, 'IFS');
+      var ifs = hasIfs ? this.vars.IFS : ' \t\n';
       if (!rest.length) { this.setVar('REPLY', rawLine); return { out: '', code: 0 }; }
       if (rest.length === 1) {
+        this.setVar(rest[0], ifs === '' ? rawLine : (/^[\s]+$/.test(ifs) ? rawLine.trim() : rawLine));
+      } else if (ifs === '') {
         this.setVar(rest[0], rawLine);
-      } else {
-        var parts = rawLine.trim().split(/\s+/);
+        for (var ei = 1; ei < rest.length; ei++) this.setVar(rest[ei], '');
+      } else if (/^[\s]+$/.test(ifs)) {
+        var partsW = rawLine.trim().split(/\s+/);
         for (var vi = 0; vi < rest.length; vi++) {
-          if (vi === rest.length - 1) this.setVar(rest[vi], parts.slice(vi).join(' '));
-          else this.setVar(rest[vi], parts[vi] || '');
+          if (vi === rest.length - 1) this.setVar(rest[vi], partsW.slice(vi).join(' '));
+          else this.setVar(rest[vi], partsW[vi] || '');
+        }
+      } else {
+        var escIfs = ifs.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
+        var sepRe = new RegExp('[' + escIfs + ']');
+        var partsC = rawLine.split(sepRe);
+        for (var ci = 0; ci < rest.length; ci++) {
+          if (ci === rest.length - 1) this.setVar(rest[ci], partsC.slice(ci).join(ifs[0]));
+          else this.setVar(rest[ci], partsC[ci] != null ? partsC[ci] : '');
         }
       }
+      return { out: '', code: 0 };
+    },
+
+    break: function () { return { out: '', code: 0, brk: true }; },
+    continue: function () { return { out: '', code: 0, cont: true }; },
+
+    shift: function (a) {
+      var n = a.length ? parseInt(a[0], 10) : 1;
+      if (isNaN(n) || n < 0) return { err: 'bash: shift: numeric argument required\n', code: 1 };
+      if (!this._scriptArgs || n > this._scriptArgs.length) return { err: 'bash: shift: shift count out of range\n', code: 1 };
+      this._scriptArgs = this._scriptArgs.slice(n);
       return { out: '', code: 0 };
     },
 
@@ -1788,7 +2162,7 @@
     type: function (a) {
       var o = opts(a);
       if (!o.a.length) return { err: 'usage: type name\n', code: 1 };
-      var builtins = ['cd', 'pwd', 'echo', 'printf', 'read', 'export', 'unset', 'readonly', 'local', 'return', 'set', 'shopt', 'trap', 'source', '.', 'type', 'command', 'builtin', 'help', 'true', 'false', 'test', '[', '[[', 'exit', 'umask', 'let', 'history'];
+      var builtins = ['cd', 'pwd', 'echo', 'printf', 'read', 'export', 'unset', 'readonly', 'local', 'return', 'break', 'continue', 'shift', 'set', 'shopt', 'trap', 'source', '.', 'type', 'command', 'builtin', 'help', 'true', 'false', 'test', '[', '[[', 'exit', 'umask', 'let', 'history'];
       var out = '', err = '', self = this;
       o.a.forEach(function (n) {
         if (self.funcs[n]) out += n + ' is a function\n';
@@ -2860,7 +3234,7 @@
       return { out: 'Lệnh hỗ trợ trong terminal mô phỏng:\n' +
         '  [File & liên kết]  pwd  ls (-l -a -h -d -i)  cd  mkdir  rmdir  touch  cat  cp  mv  rm  ln  file  readlink  dirname  basename  find  tar  mktemp\n' +
         '  [Nội dung & lọc]   echo  printf  head  tail  wc  grep  sort  uniq  diff  cut  tr  awk  tee\n' +
-        '  [Bash Script]      if/elif/else/fi  case/esac  for/while/until  fn(){...}  local  return  export  unset  readonly  source  trap  set  read  test/[ ]/[[ ]]\n' +
+        '  [Bash Script]      if/elif/else/fi  case/esac  for/while/until  { ...; }  fn(){...}  local  return  break  continue  shift  export  unset  readonly  source  trap  set  read  test/[ ]/[[ ]]\n' +
         '  [Quyền & vận hành] chmod  chown  umask  whoami  id  groups  who  hostname  sudo  df  du  free  ps  pgrep  systemctl  journalctl\n' +
         '  [Mạng & C/Pthread] ip  ss  hostnamectl  nmcli  firewall-cmd  ping  gcc  make  gdb  type  which  man  clear  history  help\n\n' +
         'Hỗ trợ: pipe (|), chuỗi (&& || ;), redirect (> >> 2> 2>&1 >&2 &> < <<< <<EOF), mảng arr=(...), brace {a,b}.\n' };

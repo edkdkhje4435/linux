@@ -217,6 +217,48 @@ try {
   var allTermOut = (document.querySelector('#rightDock .term-body') ? document.querySelector('#rightDock .term-body').innerText : '') + '\n' + (document.querySelector('#panelLab .term-body') ? document.querySelector('#panelLab .term-body').innerText : '');
   var scriptBoxOut = document.getElementById('scriptOutBox') ? document.getElementById('scriptOutBox').innerText : '';
   T('Script Runner executes multi-line Bash script into terminal', /\[FILE\] ghichu\.txt/.test(allTermOut) && /\[DIR \] Documents/.test(scriptBoxOut));
+  // v6.1 upgrades: focusBtn visibility, shared terminal persistence across Reading Focus, SVG text bbox fit, video inline toggle
+  go('#/');
+  T('focusBtn hidden on non-lesson pages (Home)', document.getElementById('focusBtn').hidden === true);
+  go('#/lesson/shell-script');
+  T('focusBtn visible on lesson pages', document.getElementById('focusBtn').hidden === false);
+  var dockInp61 = document.querySelector('#rightDock .term-line input');
+  dockInp61.value = 'echo SYNC_OK_61 > sync61.txt';
+  dockInp61.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  document.getElementById('focusBtn').click();
+  document.querySelector('[data-tab="lab"]').click();
+  var labInp61 = document.querySelector('#panelLab .term-line input');
+  labInp61.value = 'cat sync61.txt';
+  labInp61.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  T('shared terminal keeps files & output when toggling Đọc rộng', document.querySelector('#panelLab .term-body').innerText.indexOf('SYNC_OK_61') >= 0);
+  document.getElementById('focusBtn').click();
+  // Verify ALL 5 SVG diagrams fit cleanly within their viewBox (no clipped <text>!)
+  var svgClips = [];
+  ['gioi-thieu', 'tap-tin', 'phan-quyen', 'shell-script', 'lap-trinh-c'].forEach(function(lid){
+    go('#/lesson/' + lid);
+    document.querySelectorAll('#panelTheory svg.diagram-svg').forEach(function(svg){
+      var vb = (svg.getAttribute('viewBox') || '0 0 640 160').split(/\s+/).map(Number);
+      svg.querySelectorAll('text').forEach(function(tx){
+        try {
+          var bb = tx.getBBox();
+          if (bb.x < vb[0] + 1 || bb.x + bb.width > vb[2] - 1) {
+            svgClips.push(lid + ':' + tx.textContent.slice(0, 20) + '(' + Math.round(bb.x) + '..' + Math.round(bb.x + bb.width) + '/' + vb[2] + ')');
+          }
+        } catch (e) {}
+      });
+    });
+  });
+  T('all 5 SVG diagrams fit inside viewBox with zero text clipping', svgClips.length === 0);
+  if (svgClips.length) L('  svgClips: ' + svgClips.join('; '));
+  // Video inline embed toggle
+  go('#/videos');
+  var vBtn = document.querySelector('.vid-embed-btn');
+  vBtn.click();
+  var ifrEl = vBtn.parentElement.querySelector('.vid-iframe-box iframe');
+  var openedOk = !!ifrEl && /youtube-nocookie\.com\/embed\//.test(ifrEl.src) && !vBtn.parentElement.querySelector('.vid-iframe-box').hidden;
+  vBtn.click();
+  var closedOk = vBtn.parentElement.querySelector('.vid-iframe-box').hidden && !vBtn.parentElement.querySelector('.vid-iframe-box iframe');
+  T('video inline embed button opens and closes youtube-nocookie iframe cleanly', openedOk && closedOk);
   // mobile drawer & / shortcut
   document.getElementById('menuBtn').click();
   T('menuBtn toggles aria-expanded and closes AI panel', document.getElementById('menuBtn').getAttribute('aria-expanded') === 'true' && !document.getElementById('sidebarBackdrop').hidden && document.getElementById('aiPanel').hidden);
