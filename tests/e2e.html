@@ -8,14 +8,15 @@
 </head>
 <body>
   <header class="topbar">
-    <button id="menuBtn" class="icon-btn" aria-label="Mở menu">&#9776;</button>
+    <button id="menuBtn" class="icon-btn" type="button" aria-label="Mở mục lục" aria-expanded="false">☰</button>
+    <button id="sidebarToggleBtn" class="tool-btn on" type="button">Mục lục</button>
     <a class="brand" href="#/"><span class="logo">&gt;_</span> Linux Khởi Đầu</a>
     <div class="spacer"></div>
     <div class="topbar-tools">
       <div class="font-ctrl"><button id="fontDownBtn" class="tool-btn">A-</button><button id="fontResetBtn" class="tool-btn">Vừa</button><button id="fontUpBtn" class="tool-btn">A+</button></div>
-      <button id="focusBtn" class="tool-btn">📖 Đọc rộng</button>
-      <button id="beginnerBtn" class="tool-btn on">💡 <span class="tool-lbl">Bình dân: BẬT</span></button>
-      <button id="themeBtn" class="icon-btn" aria-label="Đổi giao diện sáng/tối" title="Đổi sáng/tối">&#127763;</button>
+      <button id="focusBtn" class="tool-btn">Đọc rộng</button>
+      <button id="beginnerBtn" class="tool-btn on"><span class="tool-lbl">Dễ hiểu: BẬT</span></button>
+      <button id="themeBtn" class="tool-btn" aria-label="Đổi giao diện sáng/tối" title="Đổi sáng/tối">Tối</button>
     </div>
   </header>
 
@@ -26,7 +27,7 @@
     <aside id="rightDock" class="right-dock" hidden></aside>
   </div>
 
-  <button id="aiFab" class="ai-fab" title="Hỏi gia sư AI">&#129302; Hỏi AI</button>
+  <button id="aiFab" class="ai-fab" title="Hỏi gia sư AI">Hỏi gia sư AI</button>
   <aside id="aiPanel" class="ai-panel" hidden></aside>
 
   <script src="../js/shell.js"></script>
@@ -98,7 +99,8 @@ try {
     'loc-log': ['grep ERROR log.txt > loi.txt','grep ERROR log.txt | wc -l > dem.txt'],
     'tim-nen': ['find du-an -name "*.conf" > ds-conf.txt','tar -czf backup.tar.gz du-an'],
     'cuu-dich-vu': ['systemctl status nginx','journalctl -u nginx','sudo systemctl start nginx','systemctl is-active nginx > trang-thai.txt'],
-    'c-pthread': ['cd ~/code','gcc -Wall hello.c -o hello','gcc -Wall -pthread thread_demo.c -o thread_demo','./thread_demo > kq.txt']
+    'c-pthread': ['cd ~/code','gcc -Wall hello.c -o hello','gcc -Wall -pthread thread_demo.c -o thread_demo','./thread_demo > kq.txt'],
+    'shell-ham': ['echo \'#!/bin/bash\' > ktra.sh', 'echo \'if [[ -d "$1" ]]; then echo "CO THU MUC"; else echo "KHONG CO"; fi\' >> ktra.sh', 'chmod +x ktra.sh', './ktra.sh Documents > kq-ktra.txt']
   };
   CHALLENGES.forEach(function(c){
     go('#/practice/' + c.id);
@@ -200,6 +202,21 @@ try {
   T('Smart Diagnosis shows backToTermBtn', document.getElementById('dockDiagPane').innerText.indexOf('ip a') >= 0 && !!document.getElementById('backToTermBtn'));
   document.getElementById('backToTermBtn').click();
   T('backToTermBtn returns cleanly to terminal pane', !document.getElementById('dockTermPane').hidden);
+  // v6 upgrades: Zero garish emojis, <summary> block layout, Script Runner, Real Labs, All 9 lessons have videos
+  var emojiRe = /[\u{1F300}-\u{1FAFF}\u23F0\u23F1\u2699\u26A0\u2705\u274C\u2728\u2328]/u;
+  T('topbar, sidebar & views contain zero garish emojis', !emojiRe.test(document.querySelector('.topbar').innerText) && !emojiRe.test(document.getElementById('sidebar').innerText) && !emojiRe.test(document.getElementById('view').innerText));
+  T('every one of 9 lessons has >=1 verified video and >=2 real-machine labs', LESSONS.every(function(l){ return VIDEOS.some(function(v){ return v.lessons.indexOf(l.id) >= 0; }) && Array.isArray(l.realLabs) && l.realLabs.length >= 2; }));
+  go('#/lesson/phan-quyen');
+  var sumEl = document.querySelector('details.sec-fold > summary');
+  T('sec-fold summary uses block layout (no flex split bug on inline <code>)', !!sumEl && getComputedStyle(sumEl).display === 'block');
+  go('#/lesson/shell-script');
+  T('lesson 7 has Bash SVG diagram and comprehensive 5.1-5.5 sections', document.querySelectorAll('#panelTheory svg.diagram-svg').length === 1 && /5\.1/.test(document.getElementById('panelTheory').innerText) && /5\.5/.test(document.getElementById('panelTheory').innerText));
+  document.querySelector('[data-tab="lab"]').click();
+  T('lesson 7 shows multi-line Script Runner & Real-Machine Labs', !!document.getElementById('scriptRunnerBox') && document.querySelectorAll('.real-lab-card').length >= 3);
+  document.getElementById('runScriptBtn').click();
+  var allTermOut = (document.querySelector('#rightDock .term-body') ? document.querySelector('#rightDock .term-body').innerText : '') + '\n' + (document.querySelector('#panelLab .term-body') ? document.querySelector('#panelLab .term-body').innerText : '');
+  var scriptBoxOut = document.getElementById('scriptOutBox') ? document.getElementById('scriptOutBox').innerText : '';
+  T('Script Runner executes multi-line Bash script into terminal', /\[FILE\] ghichu\.txt/.test(allTermOut) && /\[DIR \] Documents/.test(scriptBoxOut));
   // mobile drawer & / shortcut
   document.getElementById('menuBtn').click();
   T('menuBtn toggles aria-expanded and closes AI panel', document.getElementById('menuBtn').getAttribute('aria-expanded') === 'true' && !document.getElementById('sidebarBackdrop').hidden && document.getElementById('aiPanel').hidden);
@@ -279,9 +296,9 @@ function testViewportOverflow(vw, vh) {
       }
     };
     ifr.srcdoc = '<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="' + base + '"><link rel="stylesheet" href="css/style.css"></head><body>' +
-      '<header class="topbar"><button id="menuBtn" class="icon-btn">&#9776;</button><a class="brand" href="#/"><span class="logo">&gt;_</span> Linux Khởi Đầu</a><div class="spacer"></div><div class="topbar-tools"><div class="font-ctrl"><button id="fontDownBtn" class="tool-btn">A-</button><button id="fontResetBtn" class="tool-btn">Vừa</button><button id="fontUpBtn" class="tool-btn">A+</button></div><button id="focusBtn" class="tool-btn">📖 Đọc rộng</button><button id="beginnerBtn" class="tool-btn on">💡 <span class="tool-lbl">Bình dân: BẬT</span></button><button id="themeBtn" class="icon-btn">&#127763;</button></div></header>' +
+      '<header class="topbar"><button id="menuBtn" class="icon-btn">&#9776;</button><button id="sidebarToggleBtn" class="tool-btn on">Mục lục</button><a class="brand" href="#/"><span class="logo">&gt;_</span> Linux Khởi Đầu</a><div class="spacer"></div><div class="topbar-tools"><div class="font-ctrl"><button id="fontDownBtn" class="tool-btn">A-</button><button id="fontResetBtn" class="tool-btn">Vừa</button><button id="fontUpBtn" class="tool-btn">A+</button></div><button id="focusBtn" class="tool-btn">Đọc rộng</button><button id="beginnerBtn" class="tool-btn on"><span class="tool-lbl">Dễ hiểu: BẬT</span></button><button id="themeBtn" class="tool-btn">Tối</button></div></header>' +
       '<div class="layout" id="layoutRoot"><nav id="sidebar" class="sidebar"></nav><div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div><main id="view" class="view" tabindex="-1"></main><aside id="rightDock" class="right-dock" hidden></aside></div>' +
-      '<button id="aiFab" class="ai-fab">AI</button><aside id="aiPanel" class="ai-panel" hidden></aside>' +
+      '<button id="aiFab" class="ai-fab">Hỏi gia sư AI</button><aside id="aiPanel" class="ai-panel" hidden></aside>' +
       '<script src="js/shell.js"><\/script><script src="js/data.js"><\/script><script src="js/lessons.js"><\/script><script src="js/reading.js"><\/script><script src="js/videos.js"><\/script><script src="js/ai.js"><\/script><script src="js/app.js"><\/script>' +
       '</body></html>';
   });
@@ -295,7 +312,9 @@ AI.discoverModels().then(function(dm) {
 }).then(function() {
   return testViewportOverflow(1180, 800);
 }).then(function() {
-  return testViewportOverflow(1280, 900);
+  return testViewportOverflow(1280, 800);
+}).then(function() {
+  return testViewportOverflow(1366, 768);
 }).then(function() {
   L(fails ? fails + ' FAILED' : 'ALL PASSED');
 }).catch(function(e) {

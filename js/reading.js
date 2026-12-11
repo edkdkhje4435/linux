@@ -1,217 +1,228 @@
-/* Kỹ năng thực chiến: đọc hiểu code, xử lý sự cố, checklist cuối khóa.
- * Mục tiêu: sau khóa học bạn ĐỌC được script ngắn (hoặc đoạn lệnh AI viết), hiểu ý chính và tự xử lý các sự cố cơ bản. */
+/* Kỹ năng thực chiến: phòng đọc hiểu code, cẩm nang xử lý sự cố, checklist tốt nghiệp.
+ * Mục tiêu: đọc hiểu được script/lệnh thực tế, dự đoán đúng hành vi và tự khoanh vùng xử lý sự cố. */
 
 window.READING = [
   {
     id: 'chao', title: 'Script 1 – Chào theo tên', level: 'Dễ', lesson: 'shell-script',
-    what: 'Script nhận một tên qua tham số và chào lại. Thiếu tham số thì hướng dẫn cách dùng.',
+    what: 'Script nhận một tên qua tham số và chào lại. Thiếu tham số thì hướng dẫn cách dùng và thoát mã lỗi 1.',
     code: '#!/bin/bash\nten="$1"\nif [ -z "$ten" ]; then\n  echo "Cách dùng: ./chao.sh TEN"\n  exit 1\nfi\necho "Xin chào, $ten!"',
     steps: [
-      ['#!/bin/bash', 'Dòng "shebang": nói hệ thống dùng bash để chạy file này.'],
-      ['ten="$1"', 'Lấy tham số thứ nhất người dùng gõ sau tên script, gán vào biến ten. (Không có dấu cách quanh dấu =)'],
-      ['if [ -z "$ten" ]; then', '-z nghĩa là "chuỗi rỗng". Nếu biến ten rỗng (người dùng không gõ tên) thì vào nhánh dưới.'],
-      ['echo "Cách dùng…"; exit 1', 'In hướng dẫn rồi thoát với mã 1 (mã khác 0 = có lỗi).'],
-      ['fi', 'Kết thúc khối if (fi là if viết ngược).'],
-      ['echo "Xin chào, $ten!"', 'Đến đây là đã có tên → in lời chào.']
+      ['#!/bin/bash', 'Dòng shebang: báo hệ điều hành dùng /bin/bash để chạy tệp này.'],
+      ['ten="$1"', 'Lấy tham số thứ nhất truyền sau tên script, gán vào biến ten (không có dấu cách quanh dấu =).'],
+      ['if [ -z "$ten" ]; then', '-z nghĩa là chuỗi rỗng. Nếu biến ten rỗng (quên truyền tên) thì vào nhánh dưới.'],
+      ['echo "Cách dùng…"; exit 1', 'In hướng dẫn sử dụng rồi thoát với mã 1 (mã khác 0 báo hiệu có lỗi).'],
+      ['fi', 'Kết thúc khối điều kiện if.'],
+      ['echo "Xin chào, $ten!"', 'Đến dòng này chắc chắn đã có tên nên in lời chào.']
     ],
-    q: { q: 'Chạy ./chao.sh (không gõ tên) thì kết quả là gì?', o: ['In "Xin chào, !"', 'In "Cách dùng: ./chao.sh TEN" rồi dừng', 'Báo lỗi cú pháp', 'Không in gì'], a: 1, why: 'ten rỗng → điều kiện -z đúng → in hướng dẫn và exit 1.' }
+    q: { q: 'Chạy ./chao.sh (không truyền tên) thì kết quả là gì?', o: ['In "Xin chào, !"', 'In "Cách dùng: ./chao.sh TEN" rồi dừng với mã thoát 1', 'Báo lỗi cú pháp', 'Không in gì'], a: 1, why: 'Biến ten rỗng nên điều kiện -z đúng, script in hướng dẫn và thoát ngay tại exit 1.' }
   },
   {
     id: 'dem-file', title: 'Script 2 – Đếm file .txt an toàn', level: 'Dễ', lesson: 'shell-script',
     what: 'Duyệt qua các file .txt trong thư mục hiện tại và đếm chính xác kể cả khi thư mục trống.',
     code: '#!/bin/bash\ndem=0\nfor f in *.txt; do\n  [ -f "$f" ] || continue\n  dem=$((dem + 1))\ndone\necho "Có $dem file .txt"',
     steps: [
-      ['dem=0', 'Tạo biến đếm, bắt đầu từ 0.'],
-      ['for f in *.txt; do', '*.txt được shell mở ra thành danh sách các file .txt. Lưu ý: nếu KHÔNG có file .txt nào, bash giữ nguyên chuỗi "*.txt" làm 1 phần tử!'],
-      ['[ -f "$f" ] || continue', 'Kiểm tra "$f" có phải file thật (-f) không. Ký hiệu || nghĩa là "nếu vế trái SAI thì làm vế phải": bỏ qua vòng này (continue) nếu không có file .txt nào thật.'],
-      ['dem=$((dem + 1))', '$(( … )) là phép tính số học: tăng biến đếm thêm 1 mỗi khi gặp file thật.'],
-      ['done', 'Hết vòng lặp.'],
-      ['echo "Có $dem file .txt"', 'In kết quả chính xác (kể cả trường hợp 0 file).']
+      ['dem=0', 'Khởi tạo biến đếm bằng 0.'],
+      ['for f in *.txt; do', 'Shell bung *.txt thành danh sách file .txt. Lưu ý: nếu không có file .txt nào, bash mặc định giữ nguyên chuỗi "*.txt" làm 1 phần tử.'],
+      ['[ -f "$f" ] || continue', 'Kiểm tra "$f" có phải file thật (-f) không. Nếu sai (||) thì bỏ qua lượt lặp này (continue).'],
+      ['dem=$((dem + 1))', 'Biểu thức số học $(( ... )) tăng biến đếm thêm 1 với mỗi file thật.'],
+      ['done', 'Kết thúc vòng lặp for.'],
+      ['echo "Có $dem file .txt"', 'In kết quả chính xác cho cả trường hợp 0 file.']
     ],
     q: { q: 'Nếu bỏ dòng "[ -f \"$f\" ] || continue" mà chạy trong thư mục KHÔNG có file .txt nào thì chuyện gì xảy ra?', o: ['In "Có 0 file .txt"', 'Đếm nhầm thành "Có 1 file .txt" vì chuỗi "*.txt" giữ nguyên', 'Máy bị treo', 'Xóa hết file'], a: 1, why: 'Khi không khớp file nào, *.txt giữ nguyên thành chuỗi "*.txt", vòng lặp vẫn chạy 1 lần nếu không kiểm tra [ -f "$f" ].' }
   },
   {
     id: 'sao-luu', title: 'Script 3 – Sao lưu có ghi log', level: 'Trung bình', lesson: 'shell-script',
-    what: 'Sao chép thư mục linux-lab sang thư mục backup (tên kèm ngày) và ghi một dòng vào file log.',
+    what: 'Sao chép thư mục linux-lab sang thư mục backup (tên kèm ngày) và ghi nối một dòng vào file log.',
     code: '#!/bin/bash\nnguon="$HOME/linux-lab"\ndich="$HOME/backup"\nmkdir -p "$dich"\ncp -r "$nguon" "$dich/lab-$(date +%Y%m%d)"\necho "$(date) da sao luu" >> "$dich/backup.log"',
     steps: [
-      ['nguon="$HOME/linux-lab"', '$HOME là thư mục home của bạn. Biến nguon là nơi cần sao lưu.'],
-      ['dich="$HOME/backup"', 'Biến dich là nơi chứa bản sao.'],
-      ['mkdir -p "$dich"', 'Tạo thư mục đích nếu chưa có (-p: không báo lỗi nếu đã tồn tại).'],
-      ['cp -r "$nguon" "$dich/lab-$(date +%Y%m%d)"', 'Sao chép cả thư mục (-r). $(date +%Y%m%d) chèn ngày hôm nay, ví dụ 20261102, vào tên thư mục bản sao.'],
-      ['echo "$(date) da sao luu" >> "$dich/backup.log"', '>> là GHI NỐI: mỗi lần chạy thêm một dòng mới vào cuối backup.log, không xóa dòng cũ.']
+      ['nguon="$HOME/linux-lab"', '$HOME là đường dẫn thư mục cá nhân. Biến nguon lưu thư mục cần sao lưu.'],
+      ['dich="$HOME/backup"', 'Biến dich lưu vị trí chứa bản sao lưu.'],
+      ['mkdir -p "$dich"', 'Tạo thư mục đích nếu chưa có (-p không báo lỗi nếu đã tồn tại).'],
+      ['cp -r "$nguon" "$dich/lab-$(date +%Y%m%d)"', 'Sao chép đệ quy (-r). $(date +%Y%m%d) chèn ngày hiện tại vào tên thư mục bản sao.'],
+      ['echo "$(date) da sao luu" >> "$dich/backup.log"', 'Toán tử >> ghi nối thêm vào cuối backup.log, giữ nguyên các dòng log cũ.']
     ],
-    q: { q: 'Nếu thay ">>" bằng ">" ở dòng cuối thì điều gì thay đổi?', o: ['Không khác gì', 'Mỗi lần chạy sẽ xóa log cũ, chỉ còn 1 dòng mới nhất', 'Script báo lỗi', 'Log được lưu vào thư mục khác'], a: 1, why: '">" ghi đè toàn bộ file. Nên dùng ">>" cho log.' }
+    q: { q: 'Nếu thay ">>" bằng ">" ở dòng cuối thì điều gì thay đổi?', o: ['Không khác gì', 'Mỗi lần chạy sẽ xóa sạch log cũ, chỉ giữ lại 1 dòng mới nhất', 'Script báo lỗi', 'Log được lưu vào thư mục khác'], a: 1, why: '">" ghi đè toàn bộ tệp; nhật ký hoạt động luôn phải dùng ">>" để ghi nối.' }
   },
   {
     id: 'dich-vu', title: 'Script 4 – Kiểm tra dịch vụ', level: 'Trung bình', lesson: 'van-hanh',
-    what: 'Kiểm tra dịch vụ sshd có đang chạy không và gợi ý cách khởi động nếu đã dừng.',
+    what: 'Kiểm tra dịch vụ sshd có đang hoạt động không và gợi ý lệnh khởi động lại nếu đã dừng.',
     code: '#!/bin/bash\ndichvu="sshd"\nif systemctl is-active --quiet "$dichvu"; then\n  echo "$dichvu đang chạy"\nelse\n  echo "$dichvu đã dừng - thử: sudo systemctl start $dichvu"\nfi',
     steps: [
-      ['dichvu="sshd"', 'Tên dịch vụ cần kiểm tra (đổi thành nginx, httpd… tùy ý).'],
-      ['if systemctl is-active --quiet "$dichvu"; then', 'systemctl is-active hỏi "dịch vụ đang chạy không?". --quiet nghĩa là KHÔNG in gì ra màn hình, chỉ trả về mã thoát (0 = đang chạy). if dựa vào mã thoát đó.'],
-      ['echo "… đang chạy"', 'Nhánh khi lệnh trên thành công.'],
-      ['else … echo "… đã dừng - thử: …"', 'Nhánh còn lại: dịch vụ không chạy → in gợi ý lệnh khởi động.']
+      ['dichvu="sshd"', 'Tên dịch vụ cần kiểm tra (có thể thay bằng nginx, firewalld...).'],
+      ['if systemctl is-active --quiet "$dichvu"; then', 'Cờ --quiet không in chữ ra màn hình mà chỉ trả về mã thoát (0 = đang chạy). Lệnh if kiểm tra trực tiếp mã thoát đó.'],
+      ['echo "… đang chạy"', 'Nhánh khi lệnh trả về mã 0 (thành công).'],
+      ['else … echo "… đã dừng - thử: …"', 'Nhánh khi mã thoát khác 0: thông báo và gợi ý lệnh bật lại dịch vụ.']
     ],
-    q: { q: 'Vì sao lệnh systemctl is-active --quiet không in gì mà if vẫn biết kết quả?', o: ['Vì if tự đọc log', 'Vì if dựa vào mã thoát (0 = thành công) của lệnh', 'Vì --quiet làm lệnh luôn đúng', 'Vì systemctl ghi vào file'], a: 1, why: 'Trong shell, if kiểm tra mã thoát: 0 là đúng/thành công, khác 0 là sai/lỗi.' }
+    q: { q: 'Vì sao lệnh systemctl is-active --quiet không in gì mà if vẫn biết kết quả?', o: ['Vì if tự đọc file log', 'Vì if dựa vào mã thoát (0 = đúng/thành công, khác 0 = sai) của câu lệnh', 'Vì --quiet làm lệnh luôn đúng', 'Vì systemctl ghi vào file'], a: 1, why: 'Trong Bash, cấu trúc if kiểm tra mã thoát (exit code) của lệnh: 0 là đúng, khác 0 là sai.' }
   },
   {
-    id: 'one-liner', title: 'Một dòng lệnh – Đếm tiến trình (Pipe vs pgrep)', level: 'Trung bình', lesson: 'tap-tin',
-    what: 'So sánh cách ghép ống cổ điển (ps | grep | wc) với lệnh chuyên dụng pgrep -c.',
-    code: '# Cách 1 (luyện ghép ống pipe):\nps aux | grep nginx | grep -v grep | wc -l\n\n# Cách 2 (ngắn gọn, chuẩn thực tế):\npgrep -c nginx',
+    id: 'one-liner', title: 'Script 5 – Đếm tiến trình (Pipe vs pgrep)', level: 'Trung bình', lesson: 'tap-tin',
+    what: 'So sánh cách ghép ống dẫn cổ điển (ps | grep | wc) với lệnh chuyên dụng pgrep -c.',
+    code: '# Cách 1 (luyện ghép ống dẫn pipe):\nps aux | grep nginx | grep -v grep | wc -l\n\n# Cách 2 (ngắn gọn, chuẩn thực tế):\npgrep -c nginx',
     steps: [
-      ['ps aux', 'Liệt kê TẤT CẢ tiến trình đang chạy.'],
-      ['| grep nginx', 'Chỉ giữ các dòng có chữ nginx.'],
-      ['| grep -v grep', '-v = đảo ngược: bỏ dòng chứa "grep" (vì chính lệnh grep nginx cũng xuất hiện trong danh sách tiến trình).'],
-      ['| wc -l', 'Đếm số dòng còn lại = số tiến trình khớp.'],
-      ['pgrep -c nginx', 'Lệnh chuyên dụng tìm thẳng tiến trình theo tên và đếm (-c) mà không sợ đếm nhầm chính lệnh grep.']
+      ['ps aux', 'Liệt kê tất cả tiến trình đang chạy trên hệ thống.'],
+      ['| grep nginx', 'Chỉ giữ các dòng có chứa chuỗi nginx.'],
+      ['| grep -v grep', '-v (invert) loại bỏ dòng chứa chữ "grep" vì chính lệnh grep nginx cũng xuất hiện trong bảng tiến trình.'],
+      ['| wc -l', 'Đếm tổng số dòng còn lại.'],
+      ['pgrep -c nginx', 'Tìm thẳng theo tên tiến trình và đếm (-c), không bị dính bẫy đếm nhầm chính lệnh grep.']
     ],
-    q: { q: 'Vì sao ở Cách 1 lại cần thêm "| grep -v grep"?', o: ['Để chạy nhanh hơn', 'Để loại bỏ chính tiến trình "grep nginx" khỏi kết quả đếm', 'Để sắp xếp thứ tự', 'Để xóa tiến trình nginx'], a: 1, why: 'Khi chạy ps aux | grep nginx, bản thân lệnh grep nginx cũng có chữ "nginx" nên cần grep -v grep để loại ra (hoặc dùng pgrep -c nginx).' }
+    q: { q: 'Vì sao ở Cách 1 cần thêm "| grep -v grep"?', o: ['Để chạy nhanh hơn', 'Để loại bỏ chính tiến trình "grep nginx" khỏi kết quả đếm', 'Để sắp xếp thứ tự', 'Để tắt tiến trình nginx'], a: 1, why: 'Bản thân lệnh "grep nginx" cũng mang chữ nginx trong tên lệnh nên cần grep -v grep để loại ra (hoặc dùng pgrep -c nginx).' }
   },
   {
-    id: 'cron', title: 'Dòng cron – Lập lịch sao lưu', level: 'Trung bình', lesson: 'van-hanh',
-    what: 'Một dòng trong crontab: chạy script định kỳ và ghi mọi thông báo vào file log.',
+    id: 'cron', title: 'Script 6 – Dòng lập lịch cron sao lưu', level: 'Trung bình', lesson: 'van-hanh',
+    what: 'Đọc hiểu một dòng crontab: chạy script định kỳ mỗi 10 phút và ghi gom cả stdout lẫn stderr vào file log.',
     code: '*/10 * * * * /home/an/backup.sh >> /home/an/backup.log 2>&1',
     steps: [
-      ['*/10', 'Phút: mỗi 10 phút.'],
-      ['* * * *', 'Giờ, ngày, tháng, thứ: dấu * nghĩa là "mọi giá trị".'],
-      ['/home/an/backup.sh', 'Script cần chạy – dùng đường dẫn TUYỆT ĐỐI vì cron có môi trường rất tối giản.'],
-      ['>> /home/an/backup.log', 'Nối kết quả in ra bình thường (stdout) vào file log.'],
-      ['2>&1', 'Gộp luôn thông báo LỖI (kênh số 2) vào cùng chỗ với kênh số 1 để log có cả lỗi.']
+      ['*/10', 'Trường Phút: chạy lặp lại mỗi 10 phút một lần.'],
+      ['* * * *', 'Giờ, ngày, tháng, thứ: dấu * nghĩa là mọi giá trị.'],
+      ['/home/an/backup.sh', 'Luôn dùng đường dẫn tuyệt đối vì môi trường cron tối giản, không đọc ~/.bashrc.'],
+      ['>> /home/an/backup.log', 'Ghi nối luồng kết quả chuẩn (stdout – kênh 1) vào cuối file log.'],
+      ['2>&1', 'Chuyển luồng lỗi (stderr – kênh 2) đi theo cùng chỗ với stdout để log không bị sót lỗi.']
     ],
-    q: { q: 'Dòng này chạy script vào lúc nào?', o: ['10 giờ sáng hằng ngày', 'Mỗi 10 phút', 'Mỗi 10 giờ', 'Ngày 10 mỗi tháng'], a: 1, why: '*/10 ở trường PHÚT = cứ mỗi 10 phút.' }
+    q: { q: 'Dòng cấu hình trên chạy script vào lúc nào?', o: ['10 giờ sáng hằng ngày', 'Cứ mỗi 10 phút một lần', 'Mỗi 10 giờ một lần', 'Ngày 10 mỗi tháng'], a: 1, why: 'Trường đầu tiên là Phút; ký hiệu */10 nghĩa là mỗi 10 phút.' }
   },
   {
-    id: 'ai-chain', title: 'Script 7 – Cú pháp AI hay viết (set -e, &&, ||)', level: 'Thực tế', lesson: 'shell-script',
-    what: 'Khi nhờ AI viết lệnh tự động hóa, bạn sẽ luôn gặp set -e, && và ||. Đọc hiểu đoạn này giúp bạn kiểm soát những gì AI sắp chạy.',
+    id: 'ai-chain', title: 'Script 7 – Cú pháp tự động hóa (set -e, &&, ||)', level: 'Thực tế', lesson: 'shell-script',
+    what: 'Đọc hiểu set -e, && và || — mẫu cú pháp cực phổ biến trong script thực tế để kiểm soát an toàn khi thực thi.',
     code: '#!/bin/bash\nset -e\nmkdir -p ~/du-an/logs && cd ~/du-an\ncp ~/ghichu.txt ./ban-sao.txt && chmod 600 ./ban-sao.txt\n[ -f ./ban-sao.txt ] && echo "Thành công!" || echo "Thất bại!"',
     steps: [
-      ['set -e', 'Bật chế độ an toàn: nếu bất kỳ lệnh nào bên dưới bị lỗi, dừng ngay toàn bộ script (không chạy tiếp các lệnh sau tránh làm hỏng thêm).'],
-      ['mkdir -p ~/du-an/logs && cd ~/du-an', 'Toán tử && nghĩa là "chỉ chạy lệnh sau NẾU lệnh trước thành công". Tạo xong thư mục mới đi vào đó.'],
-      ['cp ~/ghichu.txt ./ban-sao.txt && chmod 600 ./ban-sao.txt', 'Sao chép thành công thì khóa quyền file bản sao thành 600 (chỉ chủ sở hữu đọc/ghi).'],
-      ['[ -f ./ban-sao.txt ] && echo "Thành công!" || echo "Thất bại!"', 'Kiểu viết tắt của if/else: kiểm tra file tồn tại → đúng thì in Thành công, sai thì in Thất bại.']
+      ['set -e', 'Chế độ dừng sớm: nếu bất kỳ câu lệnh nào phía dưới trả về lỗi, dừng script ngay để tránh gây hỏng dây chuyền.'],
+      ['mkdir -p ~/du-an/logs && cd ~/du-an', 'Toán tử && chỉ chạy lệnh sau khi lệnh trước thành công (mã thoát = 0).'],
+      ['cp ~/ghichu.txt ./ban-sao.txt && chmod 600 ./ban-sao.txt', 'Sao chép xong thì siết ngay quyền 600 (chỉ chủ sở hữu đọc/ghi).'],
+      ['[ -f ./ban-sao.txt ] && echo "Thành công!" || echo "Thất bại!"', 'Kiểm tra tệp tồn tại: đúng thì in nhánh &&, sai thì in nhánh ||.']
     ],
-    q: { q: 'Trong chuỗi "lệnh_A && lệnh_B", khi nào lệnh_B được chạy?', o: ['Luôn luôn chạy', 'Chỉ chạy khi lệnh_A thành công (không lỗi)', 'Chỉ chạy khi lệnh_A bị lỗi', 'Chạy song song cùng lúc'], a: 1, why: '&& yêu cầu lệnh_A thành công (mã thoát = 0) thì mới chạy lệnh_B.' }
+    q: { q: 'Trong chuỗi "lệnh_A && lệnh_B", khi nào lệnh_B được thực thi?', o: ['Luôn luôn chạy', 'Chỉ chạy khi lệnh_A thành công (mã thoát bằng 0)', 'Chỉ chạy khi lệnh_A bị lỗi', 'Chạy song song cùng lúc'], a: 1, why: 'Toán tử && yêu cầu vế trái thành công (exit code 0) mới chạy tiếp vế phải.' }
   },
   {
     id: 'find-tar', title: 'Script 8 – Tìm kiếm & đóng gói nén (find + tar)', level: 'Thực tế', lesson: 'van-hanh',
-    what: 'Tìm tất cả các file cấu hình .conf trong dự án và đóng gói nén thư mục thành một file .tar.gz duy nhất.',
+    what: 'Tìm toàn bộ tệp cấu hình .conf trong dự án và đóng gói nén thành một tệp .tar.gz duy nhất.',
     code: '#!/bin/bash\nmkdir -p ~/backup\nfind ~/du-an -name "*.conf" > ~/backup/ds-conf.txt\ntar -czf ~/backup/du-an.tar.gz ~/du-an\nls -lh ~/backup/du-an.tar.gz',
     steps: [
       ['mkdir -p ~/backup', 'Đảm bảo thư mục chứa bản sao lưu đã tồn tại.'],
-      ['find ~/du-an -name "*.conf" > ~/backup/ds-conf.txt', 'Tìm đệ quy mọi file có đuôi .conf trong ~/du-an và ghi danh sách đường dẫn vào file ds-conf.txt.'],
-      ['tar -czf ~/backup/du-an.tar.gz ~/du-an', 'Đóng gói và nén thư mục ~/du-an: -c (create tạo mới), -z (nén gzip), -f (tên file đầu ra đứng ngay sau).'],
-      ['ls -lh ~/backup/du-an.tar.gz', 'Kiểm tra lại file nén vừa tạo với kích thước dễ đọc (-h: KB, MB).']
+      ['find ~/du-an -name "*.conf" > ~/backup/ds-conf.txt', 'Tìm đệ quy mọi file .conf trong ~/du-an và ghi danh sách ra tệp.'],
+      ['tar -czf ~/backup/du-an.tar.gz ~/du-an', 'Đóng gói và nén: -c (create), -z (gzip), -f (tên tệp đầu ra đứng ngay sau).'],
+      ['ls -lh ~/backup/du-an.tar.gz', 'Kiểm tra lại kích thước dễ đọc (-h) của gói nén vừa tạo.']
     ],
-    q: { q: 'Trong lệnh "tar -czf backup.tar.gz thu-muc/", chữ "-c", "-z", "-f" lần lượt có nghĩa là gì?', o: ['Copy – Zip – Folder', 'Create (tạo gói) – gzip (nén) – File (chỉ định tên file)', 'Check – Zero – Force', 'Cut – Zoom – Find'], a: 1, why: '-c tạo archive mới, -z nén bằng gzip (.tar.gz), -f chỉ định tên file archive.' }
+    q: { q: 'Trong lệnh "tar -czf backup.tar.gz thu-muc/", ba cờ -c, -z, -f lần lượt có nghĩa là gì?', o: ['Copy – Zip – Folder', 'Create (tạo gói) – gzip (nén) – File (chỉ định tên file)', 'Check – Zero – Force', 'Cut – Zoom – Find'], a: 1, why: '-c tạo archive mới, -z nén bằng gzip (.tar.gz), -f chỉ định tên tệp archive.' }
   },
   {
     id: 'c-mutex', title: 'Script 9 – Chương trình C đa tuyến & Mutex (<pthread.h>)', level: 'Thực tế', lesson: 'lap-trinh-c',
-    what: 'Đọc hiểu cách tạo 2 luồng (Thread) tăng biến đếm dùng chung an toàn không bị Race Condition bằng pthread_mutex_t.',
+    what: 'Đọc hiểu cách tạo 2 tuyến (Thread) tăng biến đếm dùng chung an toàn không bị Race Condition nhờ pthread_mutex_t.',
     code: 'pthread_mutex_t khoa = PTHREAD_MUTEX_INITIALIZER;\nvoid *tang(void *arg) {\n    pthread_mutex_lock(&khoa);\n    dem++;\n    pthread_mutex_unlock(&khoa);\n    return NULL;\n}\n// Trong main(): pthread_create(&t1, NULL, tang, NULL); pthread_join(t1, NULL);',
     steps: [
-      ['pthread_mutex_t khoa = PTHREAD_MUTEX_INITIALIZER;', 'Khởi tạo khóa Mutex tĩnh ngay khi khai báo để bảo vệ vùng găng (Critical Section).'],
-      ['pthread_mutex_lock(&khoa); ... pthread_mutex_unlock(&khoa);', 'Chỉ 1 tuyến được giữ khóa đi qua dem++; các tuyến khác phải chờ mở khóa — loại bỏ Race Condition.'],
-      ['pthread_create(&t1, NULL, tang, NULL);', 'Tạo luồng mới chạy hàm tang() (chữ ký hàm thread trong C luôn là void *fn(void *arg)).'],
-      ['pthread_join(t1, NULL);', 'Bắt hàm main() đợi luồng t1 hoàn tất trước khi in tổng hoặc return 0; thoát tiến trình.']
+      ['pthread_mutex_t khoa = PTHREAD_MUTEX_INITIALIZER;', 'Khởi tạo khóa Mutex tĩnh để bảo vệ vùng găng (Critical Section).'],
+      ['pthread_mutex_lock(&khoa); ... pthread_mutex_unlock(&khoa);', 'Tại một thời điểm chỉ 1 tuyến được giữ khóa đi qua dem++; loại bỏ hoàn toàn Race Condition.'],
+      ['pthread_create(&t1, NULL, tang, NULL);', 'Tạo luồng mới chạy hàm tang (chữ ký hàm thread trong C luôn là void *fn(void *arg)).'],
+      ['pthread_join(t1, NULL);', 'Bắt hàm main() đợi luồng t1 hoàn tất trước khi in tổng hoặc thoát tiến trình.']
     ],
-    q: { q: 'Khi biên dịch đoạn mã dùng pthread_create trên Linux, cần thêm cờ nào vào lệnh gcc và vì sao cần pthread_join()?', o: ['Không cần cờ gì; pthread_join để xóa luồng trước khi chạy', 'Thêm -pthread khi link; pthread_join() giúp main() chờ luồng con chạy xong trước khi thoát', 'Thêm -E; pthread_join để khóa mutex', 'Thêm -S; pthread_join để tắt tiến trình'], a: 1, why: 'Nếu thiếu -pthread trình liên kết báo undefined reference to pthread_create; nếu thiếu pthread_join() hàm main có thể thoát sớm làm chết các luồng con.' }
+    q: { q: 'Khi biên dịch đoạn mã dùng pthread_create trên Linux, cần thêm cờ nào và vì sao phải có pthread_join()?', o: ['Không cần cờ gì; pthread_join để hủy luồng trước khi chạy', 'Thêm -pthread khi link; pthread_join() giúp main() chờ luồng con chạy xong trước khi thoát', 'Thêm -E; pthread_join để khóa mutex', 'Thêm -S; pthread_join để tắt tiến trình'], a: 1, why: 'Thiếu -pthread trình liên kết báo undefined reference to pthread_create; thiếu pthread_join() hàm main có thể thoát sớm làm kết thúc ngang luồng con.' }
+  },
+  {
+    id: 'bash-func-trap', title: 'Script 10 – Hàm local, set -euo pipefail & trap EXIT', level: 'Thực tế', lesson: 'shell-script',
+    what: 'Mẫu viết Bash Script chuẩn Chương 5: khóa lỗi đường ống, hàm có biến cục bộ và tự dọn tệp tạm khi thoát.',
+    code: '#!/bin/bash\nset -euo pipefail\ntmp=$(mktemp)\ntrap \'rm -f "$tmp"\' EXIT\n\ndem_dong() {\n  local file="$1"\n  [[ -f "$file" ]] || return 1\n  wc -l < "$file"\n}\n\nprintf "a\\nb\\nc\\n" > "$tmp"\necho "So dong: $(dem_dong "$tmp")"',
+    steps: [
+      ['set -euo pipefail', 'Bật 3 cơ chế an toàn: dừng khi lỗi (-e), báo lỗi biến chưa đặt (-u), bắt lỗi giữa đường ống (pipefail).'],
+      ['tmp=$(mktemp) & trap \'rm -f "$tmp"\' EXIT', 'Tạo tệp tạm duy nhất rồi đăng ký trap EXIT (bọc nháy đơn) để tự xóa tệp tạm dù script xong hay lỗi giữa chừng.'],
+      ['local file="$1"', 'Biến cục bộ chỉ tồn tại bên trong hàm dem_dong, không làm ghi đè biến trùng tên bên ngoài.'],
+      ['[[ -f "$file" ]] || return 1', 'Nếu không phải file thật thì hàm trả về mã lỗi 1 (return chỉ trả số 0..255).'],
+      ['echo "So dong: $(dem_dong "$tmp")"', 'Hàm trả dữ liệu qua stdout (wc -l), bên ngoài hứng bằng $(...).']
+    ],
+    q: { q: 'Vì sao trong lệnh trap \'rm -f "$tmp"\' EXIT, ta nên bọc lệnh dọn dẹp trong dấu nháy đơn bên ngoài thay vì nháy kép?', o: ['Để xóa nhanh hơn', 'Để biến $tmp chỉ được mở rộng tại thời điểm trap thực sự chạy (lúc script thoát) và giữ nguyên nháy kép bảo vệ khoảng trắng', 'Vì Bash cấm dùng nháy kép với trap', 'Để biến $tmp thành số nguyên'], a: 1, why: 'Nháy đơn bên ngoài lưu nguyên chuỗi lệnh và mở rộng "$tmp" khi EXIT kích hoạt, tránh vỡ đường dẫn có khoảng trắng hoặc mất giá trị mới nhất của $tmp.' }
   }
 ];
 
 window.PLAYBOOK = [
   {
-    id: 'khong-thay-file', icon: '🔎', title: 'Không tìm thấy file / "No such file or directory"',
-    sign: 'Lệnh báo No such file or directory, hoặc bạn không nhớ file nằm ở đâu.',
+    id: 'khong-thay-file', icon: '01', title: 'Không tìm thấy file / "No such file or directory"',
+    sign: 'Lệnh báo No such file or directory, hoặc bạn không nhớ file đang nằm ở đâu.',
     steps: [
-      ['pwd', 'Mình đang đứng ở đâu? Sai chỗ đứng là nguyên nhân số 1.'],
-      ['ls -la', 'Có file ở đây không? Nhớ file ẩn và đúng chữ hoa/thường.'],
-      ['find ~ -name "baocao*"', 'Tìm trong thư mục home theo tên (dấu * là ký tự đại diện).'],
-      ['find / -name "sshd_config" 2>/dev/null', 'Tìm toàn hệ thống; 2>/dev/null ẩn bớt lỗi Permission denied gây rối mắt.']
+      ['pwd', 'Kiểm tra mình đang đứng ở đâu – đứng sai thư mục là nguyên nhân phổ biến nhất.'],
+      ['ls -la', 'Xem tên file thực tế, kiểm tra cả file ẩn và đúng chữ HOA/thường.'],
+      ['find ~ -name "baocao*"', 'Tìm đệ quy trong thư mục home theo mẫu tên.'],
+      ['find / -name "sshd_config" 2>/dev/null', 'Tìm toàn hệ thống và ẩn các dòng báo Permission denied bằng 2>/dev/null.']
     ],
-    note: 'Gõ nhầm chữ hoa/thường (File.txt ≠ file.txt) là lỗi rất hay gặp. Dùng phím Tab để hệ thống tự điền tên chuẩn.'
+    note: 'Linux phân biệt tuyệt đối chữ HOA và chữ thường (File.txt khác file.txt). Hãy tập thói quen bấm phím Tab để máy tự điền tên chính xác.'
   },
   {
-    id: 'permission', icon: '🔐', title: 'Lỗi "Permission denied"',
-    sign: 'Không đọc/ghi/chạy được file, hoặc không vào được thư mục.',
+    id: 'permission', icon: '02', title: 'Lỗi "Permission denied"',
+    sign: 'Không đọc/ghi/chạy được tập tin, hoặc không cd được vào thư mục.',
     steps: [
-      ['ls -l ten_file', 'Xem quyền (rwx) và chủ sở hữu của file.'],
-      ['id', 'Mình là ai, thuộc nhóm nào? So với chủ sở hữu/nhóm của file.'],
-      ['ls -ld thu_muc_cha', 'Thư mục cha có quyền x (đi vào) cho mình không? Thiếu quyền x trên thư mục thì không cd vào được!'],
-      ['chmod u+x script.sh', 'Nếu là script không chạy được: thêm quyền thực thi cho chủ sở hữu.'],
-      ['sudo lenh', 'Nếu là việc quản trị hệ thống (sửa /etc, cài gói, bật dịch vụ) thì mới dùng sudo.']
+      ['ls -l ten_file', 'Đọc 10 ký tự quyền hạn (rwx) và chủ sở hữu của tệp.'],
+      ['id', 'Xem mình là user nào, thuộc nhóm nào để đối chiếu với quyền của tệp.'],
+      ['ls -ld thu_muc_cha', 'Kiểm tra vỏ thư mục cha có quyền x (đi qua) không – thiếu x sẽ không cd vào được.'],
+      ['chmod u+x script.sh', 'Nếu là file script mới tạo chưa chạy được bằng ./ thì cấp thêm bit thực thi x.'],
+      ['sudo lenh', 'Chỉ dùng sudo khi thật sự là thao tác quản trị hệ thống (sửa /etc, cài gói, bật dịch vụ).']
     ],
-    note: 'KHÔNG chữa bằng chmod 777. Xác định ai cần quyền gì rồi cấp đúng, tối thiểu.'
+    note: 'Tuyệt đối không chữa cháy bằng chmod 777. Hãy đọc đúng thiếu quyền gì rồi cấp mức tối thiểu (644, 755, 600 hoặc 700).'
   },
   {
-    id: 'o-dia-day', icon: '💽', title: 'Ổ đĩa đầy / hết dung lượng',
-    sign: 'Báo "No space left on device", hệ thống chậm hoặc dịch vụ không ghi được dữ liệu.',
+    id: 'o-dia-day', icon: '03', title: 'Ổ đĩa đầy / "No space left on device"',
+    sign: 'Hệ thống báo hết chỗ lưu trữ, dịch vụ không ghi được log hoặc bị dừng.',
     steps: [
-      ['df -h', 'Phân vùng nào đang đầy (cột Use%)?'],
-      ['du -sh /var/*', 'Thư mục con nào trong /var nặng nhất?'],
-      ['du -ah /var/log | sort -r | head -n 10', 'Kiểm tra các file/thư mục lớn trong /var/log (log thường là thủ phạm).'],
-      ['df -i', 'Nếu df -h còn trống mà vẫn lỗi: có thể hết inode (quá nhiều file nhỏ).']
+      ['df -h', 'Kiểm tra phân vùng nào có cột Use% gần hoặc bằng 100%.'],
+      ['du -sh /var/*', 'Tìm xem thư mục con nào trong /var đang phình to nhất.'],
+      ['du -ah /var/log | sort -r | head -n 10', 'Soi các tập tin log lớn nhất trong /var/log.'],
+      ['df -i', 'Nếu df -h vẫn còn trống mà vẫn báo đầy: kiểm tra xem có bị cạn Inode (quá nhiều file nhỏ) không.']
     ],
-    note: 'Trước khi xóa, đọc kỹ đó là file gì. Với log: nén (tar -czf) hoặc xoay vòng (logrotate) an toàn hơn xóa thẳng.'
+    note: 'Đọc kỹ mục đích tệp trước khi dọn. Với nhật ký hệ thống, nên nén sao lưu (tar -czf) hoặc cấu hình xoay vòng logrotate.'
   },
   {
-    id: 'dich-vu-loi', icon: '⚙️', title: 'Dịch vụ không chạy (ví dụ nginx/sshd)',
-    sign: 'Web không vào được, SSH không kết nối, systemctl báo inactive/failed.',
+    id: 'dich-vu-loi', icon: '04', title: 'Dịch vụ nền không chạy (nginx / sshd)',
+    sign: 'Trang web không truy cập được, SSH báo từ chối kết nối, systemctl báo inactive hoặc failed.',
     steps: [
-      ['systemctl status nginx', 'Triệu chứng: active (running) hay inactive/failed? Có dòng lỗi gần nhất.'],
-      ['journalctl -u nginx -n 20', 'Nguyên nhân: đọc các dòng log gần nhất của dịch vụ.'],
-      ['sudo systemctl restart nginx', 'Khởi động lại dịch vụ (cần sudo).'],
-      ['systemctl is-active nginx', 'Xác nhận dịch vụ đã về trạng thái active.']
+      ['systemctl status nginx', 'Bước 1 (Triệu chứng): xem trạng thái active/failed và vài dòng cảnh báo cuối.'],
+      ['journalctl -u nginx -n 20', 'Bước 2 (Nguyên nhân): đọc 20 dòng nhật ký gần nhất của riêng dịch vụ.'],
+      ['sudo systemctl restart nginx', 'Bước 3 (Khắc phục): sửa cấu hình nếu sai rồi khởi động lại bằng sudo.'],
+      ['systemctl is-active nginx', 'Bước 4 (Kiểm chứng): xác nhận dịch vụ trả về active.']
     ],
-    note: 'Quy trình chuẩn: triệu chứng (status) → nguyên nhân (journalctl) → sửa/khởi động lại (sudo systemctl start/restart) → kiểm tra lại.'
+    note: 'Luôn tuân thủ quy trình 4 bước: Triệu chứng (status) → Nguyên nhân (journalctl) → Sửa & khởi động lại → Kiểm chứng lại.'
   },
   {
-    id: 'mang', icon: '🌐', title: 'Không vào được mạng / SSH không kết nối',
-    sign: 'Không ping được, không duyệt web, ssh bị timeout.',
+    id: 'mang', icon: '05', title: 'Không vào được mạng / SSH không kết nối',
+    sign: 'Không ping được ra ngoài, không truy cập tên miền, hoặc SSH bị timeout.',
     steps: [
-      ['ip a', 'Card mạng có địa chỉ IP chưa?'],
-      ['ip route', 'Xem cổng ra mạng (default gateway) là IP nào.'],
-      ['ping -c 3 8.8.8.8', 'Ra Internet bằng IP được không?'],
-      ['ping -c 3 google.com', 'Được IP mà không được tên miền → lỗi DNS.'],
-      ['systemctl status sshd', 'Nếu không SSH vào được: dịch vụ sshd trên máy đích có đang chạy không?']
+      ['ip a', 'Tầng 1: card mạng đã bật (state UP) và có địa chỉ IP chưa?'],
+      ['ip route', 'Tầng 2: kiểm tra địa chỉ Default Gateway (router ra ngoài).'],
+      ['ping -c 3 8.8.8.8', 'Tầng 3: kiểm tra kết nối ra Internet bằng địa chỉ IP.'],
+      ['ping -c 3 google.com', 'Tầng 4: đi được IP nhưng lỗi tên miền → kiểm tra DNS trong /etc/resolv.conf.'],
+      ['systemctl status sshd', 'Tầng 5 (dịch vụ & tường lửa): kiểm tra sshd đang chạy và firewall-cmd đã mở port 22 chưa.']
     ],
-    note: 'Khoanh vùng theo tầng: IP → gateway → Internet → DNS → dịch vụ. Đừng đoán, hãy kiểm từng tầng.'
+    note: 'Khoanh vùng tuần tự theo tầng: IP → Gateway → Internet (IP) → DNS → Dịch vụ & Tường lửa. Không đoán mò.'
   },
   {
-    id: 'treo', icon: '🐢', title: 'Máy chậm / chương trình bị treo',
-    sign: 'Giật lag, một chương trình không phản hồi.',
+    id: 'treo', icon: '06', title: 'Máy chậm / tiến trình bị treo',
+    sign: 'Hệ thống phản hồi chậm, CPU hoặc RAM tăng cao, một tiến trình không chịu dừng.',
     steps: [
-      ['ps aux', 'Xem danh sách tiến trình kèm PID, %CPU, %MEM.'],
-      ['pgrep -l nginx', 'Tìm nhanh PID của tiến trình theo tên.'],
-      ['free -h', 'RAM và swap còn trống bao nhiêu?'],
-      ['kill 1234', 'Yêu cầu tiến trình (PID 1234) dừng lịch sự (trên máy thật).'],
-      ['kill -9 1234', 'Chỉ khi kill thường không được: cưỡng chế dừng.']
+      ['ps aux', 'Xem danh sách tiến trình kèm PID, %CPU và %MEM.'],
+      ['pgrep -l nginx', 'Tìm nhanh số PID chính xác theo tên tiến trình.'],
+      ['free -h', 'Kiểm tra cột available để biết RAM thực sự còn trống bao nhiêu.'],
+      ['kill 1234', 'Gửi tín hiệu SIGTERM (15) yêu cầu tiến trình PID 1234 lưu dữ liệu và đóng lịch sự.'],
+      ['kill -9 1234', 'Chỉ dùng tín hiệu SIGKILL (-9) khi kill thường không có tác dụng.']
     ],
-    note: 'Kiểm tra kỹ PID trước khi kill. Tắt nhầm tiến trình hệ thống có thể làm treo cả máy.'
+    note: 'Kiểm tra thật kỹ số PID trước khi chạy kill để không tắt nhầm tiến trình hệ thống.'
   },
   {
-    id: 'lenh-cu', icon: '🕘', title: 'Quên mình đã gõ lệnh gì / muốn hiểu một lệnh lạ',
-    sign: 'Cần lặp lại lệnh cũ, hoặc gặp lệnh trên mạng mà chưa hiểu.',
+    id: 'lenh-cu', icon: '07', title: 'Quên lệnh vừa gõ / gặp câu lệnh lạ',
+    sign: 'Muốn xem lại các lệnh đã chạy hoặc hiểu rõ một lệnh mới trước khi thực thi.',
     steps: [
-      ['history', 'Xem danh sách các lệnh đã gõ trong phiên.'],
-      ['man ten_lenh', 'Sổ tay mô tả và ví dụ của lệnh.'],
-      ['ten_lenh --help', 'Tóm tắt nhanh các tùy chọn (trên máy thật).']
+      ['history', 'Xem lại danh sách lịch sử câu lệnh đã gõ trong phiên.'],
+      ['man ten_lenh', 'Mở sổ tay chính thức đọc mô tả và danh sách tùy chọn.'],
+      ['type ten_lenh', 'Xem lệnh là builtin của shell, hàm hay đường dẫn chương trình ngoài.']
     ],
-    note: 'Với lệnh dài, dán vào explainshell.com để nó giải thích từng phần. KHÔNG chạy lệnh bạn chưa hiểu trên máy thật.'
+    note: 'Với lệnh dài lấy trên mạng, dán vào explainshell.com hoặc shellcheck.net để hiểu rõ từng thành phần. Không chạy lệnh chưa hiểu trên máy thật.'
   }
 ];
 
 window.FINAL_CHECK = [
-  ['Giải thích được Linux/kernel/distro và vì sao Linux phân biệt chữ hoa/thường', 'gioi-thieu'],
-  ['Đọc được prompt và phân biệt lệnh – tùy chọn – đối số', 'terminal'],
-  ['Dùng pwd/ls/cd và phân biệt đường dẫn tuyệt đối vs tương đối', 'thu-muc'],
-  ['Tạo, sao chép, đổi tên, xóa file/thư mục an toàn', 'tap-tin'],
-  ['Dùng pipe và chuyển hướng: lọc log bằng grep, lưu kết quả ra file', 'tap-tin'],
-  ['Đọc ls -l, hiểu quyền rwx trên cả file lẫn thư mục, giải thích 644/755/600', 'phan-quyen'],
-  ['Biết khi nào dùng sudo; tạo user, thêm nhóm đúng cách', 'phan-quyen'],
-  ['Kiểm tra mạng theo tầng (ip a → ip route → ping IP → ping tên miền)', 'mang-ssh'],
-  ['Tìm kiếm file bằng find và đóng gói nén bằng tar -czf', 'van-hanh'],
-  ['Chẩn đoán và bật lại dịch vụ bằng systemctl status, journalctl, sudo systemctl start', 'van-hanh'],
-  ['Đọc hiểu một script bash ngắn (biến, if, for, &&, ||, set -e) và nói được ý chính', 'shell-script'],
-  ['Tự xử lý ≥ 3 sự cố trong Cẩm nang mà không cần xem đáp án', 'problems']
+  ['Giải thích được Kernel, Distro (CentOS/Rocky vs Ubuntu), Open Source, chuỗi khởi động và cây thư mục /', 'gioi-thieu'],
+  ['Đọc đúng dấu nhắc prompt, phân biệt lệnh – tùy chọn – đối số và tự tra cứu bằng man / type', 'terminal'],
+  ['Thành thạo pwd, ls (-la, -lh, -ld, -i), cd (-, ~, ..) và đường dẫn tuyệt đối vs tương đối', 'thu-muc'],
+  ['Quản lý file/thư mục an toàn, phân biệt Hard Link vs Soft Link, dùng pipe | và redirect (> >> 2> 2>&1)', 'tap-tin'],
+  ['Đọc 10 ký tự ls -l, phân biệt rwx giữa File và Thư mục, dùng chmod (644/755/600/2770/1777), chown, useradd/usermod -aG', 'phan-quyen'],
+  ['Khoanh vùng lỗi mạng 4 tầng (ip a → ip route → ping IP → ping tên miền), cấu hình nmcli/firewalld, SSH Key & chia sẻ NFS/Samba', 'mang-ssh'],
+  ['Viết được Bash script hoàn chỉnh: shebang, biến & quoting "$var", mảng "${arr[@]}", if/case/for/while, hàm local, trap EXIT và gắn cron', 'shell-script'],
+  ['Biên dịch C bằng gcc (-Wall -g -pthread), viết Makefile chuẩn Tab, tạo tuyến pthread và đồng bộ Mutex tránh Race Condition', 'lap-trinh-c'],
+  ['Cài gói (dnf/apt), chẩn đoán dịch vụ (systemctl status + journalctl), đo đĩa/RAM (df -h, du -sh, free -h) và đóng gói tar', 'van-hanh'],
+  ['Tự xử lý ít nhất 3 tình huống trong Cẩm nang sự cố mà không cần nhìn đáp án', 'problems']
 ];

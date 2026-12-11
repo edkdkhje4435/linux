@@ -92,6 +92,80 @@ t('diagnose bash var spacing', Shell.diagnose('ten = "An"', s.run('ten = "An"'))
 t('diagnose gcc missing -pthread', Shell.diagnose('gcc thread_demo.c -o td', s.run('gcc thread_demo.c -o td')).fix.includes('-pthread'));
 t('diagnose cp missing -r', (r('cd ~'), Shell.diagnose('cp Documents b', s.run('cp Documents b')).fix.includes('cp -r')));
 t('diagnose windows command ipconfig', Shell.diagnose('ipconfig', s.run('ipconfig')).fix === 'ip a');
+// New v6 Bash Scripting, Hard Link Inode & Advanced Redir tests
+t('if/elif/else/fi single and multi-line', (
+  r('if [[ -f ghichu.txt ]]; then echo IS_FILE; else echo NO; fi').out.trim() === 'IS_FILE' &&
+  r('if [[ -d nope ]]; then\n  echo A\nelif [[ -d Documents ]]; then\n  echo IS_DIR\nelse\n  echo C\nfi').out.trim() === 'IS_DIR'
+));
+t('for in and C-style for((;;))', (
+  r('for x in a b c; do echo "v=$x"; done').out === 'v=a\nv=b\nv=c\n' &&
+  r('sum=0\nfor ((i=1; i<=5; i++)); do\n  sum=$((sum + i))\ndone\necho $sum').out.trim() === '15'
+));
+t('while loop with ((n++)) and break', (
+  r('n=1\nout=""\nwhile [[ $n -le 4 ]]; do\n  echo $n\n  ((n++))\ndone').out === '1\n2\n3\n4\n'
+));
+t('case/esac pattern matching', (
+  r('cmd=stop\ncase "$cmd" in\n  start) echo ON ;;\n  stop) echo OFF ;;\n  *) echo BAD ;;\nesac').out.trim() === 'OFF'
+));
+t('bash arrays preserve spaces with "${arr[@]}"', (
+  r('arr=("bao cao.txt" "ghi chu.log")\necho "len=${#arr[@]} first=${arr[0]}"\nfor f in "${arr[@]}"; do\n  echo "[$f]"\ndone').out === 'len=2 first=bao cao.txt\n[bao cao.txt]\n[ghi chu.log]\n'
+));
+t('parameter expansion ${#v} ${v:-def} ${p##*/} ${p%/*}', (
+  r('ten="Linux"\np="/var/log/messages"\necho "${#ten}:${UNSET_VAR:-Khach}:${p##*/}:${p%/*}"').out.trim() === '5:Khach:messages:/var/log'
+));
+t('functions with local scope, args and return code', (
+  r('x=100\ntong() {\n  local a=$1\n  local b=$2\n  local x=1\n  echo $((a + b))\n  return 0\n}\nkq=$(tong 7 8)\necho "$kq:$x"').out.trim() === '15:100'
+));
+t('heredoc script + chmod +x + ./run + bash -n', (
+  r('cat > demo_v6.sh << \'EOF\'\n#!/bin/bash\nname=${1:-Ban}\necho "Chao $name"\nEOF').code === 0 &&
+  r('bash -n demo_v6.sh').code === 0 &&
+  r('chmod +x demo_v6.sh && ./demo_v6.sh Duy').out.trim() === 'Chao Duy'
+));
+t('trap EXIT cleans up mktemp file', (function(){
+  r('cat > trap_test.sh << \'EOF\'\n#!/bin/bash\ntmp=$(mktemp)\necho hi > "$tmp"\ntrap \'rm -f "$tmp"\' EXIT\necho "$tmp"\nEOF');
+  var tr = r('bash trap_test.sh');
+  var p = tr.out.trim();
+  return p.indexOf('/tmp/tmp.') === 0 && !s.exists(p);
+})());
+t('set -o pipefail changes false | true exit code', (
+  r('false | true; echo $?').out.trim() === '0' &&
+  r('set -o pipefail; false | true; ec=$?; set +o pipefail; echo $ec').out.trim() === '1'
+));
+t('redirect >out 2>err, tee, here-string <<< and while read', (
+  r('ls /khong_ton_tai > out_ok.txt 2> err_ok.txt').code !== 0 &&
+  s.readFile('out_ok.txt') === '' &&
+  s.readFile('err_ok.txt').includes('No such file') &&
+  r('echo hello_tee | tee tee.log').out.trim() === 'hello_tee' &&
+  s.readFile('tee.log').trim() === 'hello_tee' &&
+  r('read a b <<< "An 9.5"\necho "$a-$b"').out.trim() === 'An-9.5' &&
+  r('printf "dong1\\ndong2\\n" > lines.txt\ncnt=0\nwhile IFS= read -r ln; do\n  cnt=$((cnt + 1))\ndone < lines.txt\necho $cnt').out.trim() === '2'
+));
+t('hard link shares inode & survives mv/rm of original, ls -li works', (function(){
+  r('mkdir -p link_lab && cd link_lab');
+  r('echo "goc" > a.txt && ln a.txt hard.txt && ln -s "$(pwd)/a.txt" soft.txt');
+  var ino1 = s.node('a.txt')._ino, ino2 = s.node('hard.txt')._ino;
+  r('echo "them" >> hard.txt');
+  var sharedWrite = s.readFile('a.txt').includes('them');
+  r('mv a.txt a_new.txt');
+  var softBroken = r('cat soft.txt').err.includes('No such file');
+  var hardAlive = r('cat hard.txt').out.includes('them');
+  var lsLi = r('ls -li hard.txt').out.includes(String(ino1));
+  r('cd ~');
+  return ino1 === ino2 && sharedWrite && softBroken && hardAlive && lsLi;
+})());
+t('brace expansion {a,b}, rm -- -file, cut/awk/dirname/basename', (
+  r('mkdir -p proj/{src,docs,logs}').code === 0 &&
+  s.exists('/home/hocvien/proj/src') && s.exists('/home/hocvien/proj/logs') &&
+  r('echo x > ./-dash.tmp && rm -- -dash.tmp').code === 0 && !s.exists('-dash.tmp') &&
+  r('echo "a:b:c" | cut -d: -f2').out.trim() === 'b' &&
+  r('df -P / | awk \'NR==2 {gsub(/%/,"",$5); print $5}\'').out.trim() === '32' &&
+  r('dirname /var/log/messages').out.trim() === '/var/log' &&
+  r('basename /var/log/messages').out.trim() === 'messages'
+));
+t('source loads function into current shell', (
+  r('echo \'say_hi() { echo "HI $1"; }\' > lib.sh && source lib.sh && say_hi Linux').out.trim() === 'HI Linux'
+));
+t('diagnose missing space inside [ ]', Shell.diagnose('[-f a.txt]', s.run('[-f a.txt]')).fix.includes('[ '));
 LOG(fails ? fails + ' FAILED' : 'ALL PASSED');
 }catch(e){LOG('EXCEPTION',e.stack);}
 </script>

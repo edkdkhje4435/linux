@@ -1,18 +1,27 @@
-/* Terminal giả lập Linux (chạy hoàn toàn trên trình duyệt, KHÔNG đụng tới máy thật).
- * Hỗ trợ: pwd ls cd mkdir rmdir touch cat echo cp mv rm chmod chown ln umask file
- *         head tail wc grep sort uniq diff find tar df du free ps pgrep
- *         systemctl journalctl sudo whoami id groups ip ss hostnamectl nmcli firewall-cmd ping
- *         gcc make gdb bash date uname clear history help man
- *         + pipe (|) + chuỗi lệnh (&&, ||, ;) + redirect (> >> 2>/dev/null 2>&1) + glob (*, ?)
+/* Terminal giả lập Linux & trình thông dịch Bash Script (chạy hoàn toàn trên trình duyệt, KHÔNG đụng tới máy thật).
+ * Hỗ trợ:
+ *   - Hệ thống tập tin & liên kết: pwd ls (-l -a -h -d -i) cd mkdir (-p) rmdir touch cat echo (-n -e) printf
+ *     cp (-r) mv rm (-r -f --) ln (-s, hard link dùng chung inode) file readlink dirname basename find tar (-czf/-tzf/-xzf/-C) mktemp
+ *   - Nội dung & lọc: head tail wc grep (-i -n -c -v -q) sort uniq diff cut tr awk tee
+ *   - Quyền & vận hành: chmod chown umask whoami id groups who hostname sudo df (-h -i -P -T) du free ps pgrep systemctl journalctl
+ *   - Mạng & Lập trình C: ip ss hostnamectl nmcli firewall-cmd ping gcc make gdb
+ *   - Lập trình Bash Script đầy đủ: biến, export/unset/readonly, mảng arr=(...) & "${arr[@]}",
+ *     mở rộng tham số (${#v}, ${v:-def}, cắt tiền tố/hậu tố), số học $((...)) & ((a++)),
+ *     test / [ ] / [[ ]], if/elif/else/fi, case/esac, for/for((;;)), while/until, break/continue,
+ *     hàm fn() { ... } với local & return, trap EXIT, set -euo pipefail, bash -x/-n, source/.,
+ *     read, heredoc (<< 'EOF'), here-string (<<<), brace expansion ({a,b}, {1..5}),
+ *     redirect (> >> 2> 2>> 2>&1 >&2 &> < 2>/dev/null) và pipe (|), chuỗi (&& || ;).
  */
 (function (root) {
   'use strict';
 
   var HOME = '/home/hocvien';
   var NOW = 'Nov  2 12:00';
+  var nextInode = 100001;
 
-  function dir(children, mode) { return { type: 'dir', mode: mode == null ? 0o755 : mode, children: children || {} }; }
-  function file(content, mode) { return { type: 'file', mode: mode == null ? 0o644 : mode, content: content || '' }; }
+  function allocInode() { return nextInode++; }
+  function dir(children, mode) { return { type: 'dir', mode: mode == null ? 0o755 : mode, _ino: allocInode(), children: children || {} }; }
+  function file(content, mode) { return { type: 'file', mode: mode == null ? 0o644 : mode, _ino: allocInode(), content: content || '' }; }
 
   function defaultTree() {
     return dir({
@@ -33,6 +42,8 @@
         hostname: file('linux-lab\n'),
         hosts: file('127.0.0.1   localhost\n192.168.1.50 linux-lab\n'),
         'resolv.conf': file('nameserver 8.8.8.8\nnameserver 1.1.1.1\n'),
+        shells: file('/bin/sh\n/bin/bash\n/usr/bin/bash\n'),
+        'os-release': file('NAME="Rocky Linux"\nVERSION="9.4 (Blue Onyx)"\nID="rocky"\nID_LIKE="rhel centos fedora"\n'),
         passwd: file('root:x:0:0:root:/root:/bin/bash\nhocvien:x:1000:1000:Hoc Vien:/home/hocvien:/bin/bash\n'),
         group: file('root:x:0:\nwheel:x:10:hocvien\nhocvien:x:1000:\n'),
         nginx: dir({ 'nginx.conf': file('worker_processes auto;\nhttp { server { listen 80; } }\n') })
@@ -43,7 +54,7 @@
           'secure.log': file('Nov  2 09:50:11 linux-lab sshd[982]: Accepted publickey for hocvien from 192.168.1.10 port 51234 ssh2\n')
         })
       }),
-      tmp: dir({})
+      tmp: dir({}, 0o1777)
     });
   }
 
@@ -73,9 +84,30 @@
     var s = node.symlink ? 'l' : (node.type === 'dir' ? 'd' : '-');
     for (var i = 2; i >= 0; i--) {
       var b = (node.mode >> (i * 3)) & 7;
-      s += (b & 4 ? 'r' : '-') + (b & 2 ? 'w' : '-') + (b & 1 ? 'x' : '-');
+      var xch = (b & 1) ? 'x' : '-';
+      if (i === 0 && (node.mode & 0o1000)) xch = (b & 1) ? 't' : 'T';
+      else if (i === 1 && (node.mode & 0o2000)) xch = (b & 1) ? 's' : 'S';
+      else if (i === 2 && (node.mode & 0o4000)) xch = (b & 1) ? 's' : 'S';
+      s += (b & 4 ? 'r' : '-') + (b & 2 ? 'w' : '-') + xch;
     }
     return s;
+  }
+
+  function ensureInode(n) {
+    if (!n._ino) n._ino = allocInode();
+    return n._ino;
+  }
+
+  function countLinks(rootNode, targetIno) {
+    var cnt = 0;
+    function walk(node) {
+      if (node._ino === targetIno) cnt++;
+      if (node.type === 'dir' && node.children) {
+        Object.keys(node.children).forEach(function (k) { walk(node.children[k]); });
+      }
+    }
+    walk(rootNode);
+    return Math.max(1, cnt);
   }
 
   function readSubst(line, start) {
@@ -92,6 +124,57 @@
       j++;
     }
     return { end: j, closed: depth === 0 };
+  }
+
+  function globToRegex(pat) {
+    return new RegExp('^' + pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
+  }
+
+  function expandBracesWord(word) {
+    var open = -1, depth = 0, close = -1;
+    for (var i = 0; i < word.length; i++) {
+      if (word[i] === '$' && word[i + 1] === '{') {
+        var endV = word.indexOf('}', i + 2);
+        if (endV > i) { i = endV; continue; }
+      }
+      if (word[i] === '{') {
+        if (depth === 0) open = i;
+        depth++;
+      } else if (word[i] === '}') {
+        depth--;
+        if (depth === 0 && open >= 0) { close = i; break; }
+      }
+    }
+    if (open < 0 || close < 0) return [word];
+    var pre = word.slice(0, open), inner = word.slice(open + 1, close), suf = word.slice(close + 1);
+    var rangeM = /^(-?\d+)\.\.(-?\d+)$/.exec(inner);
+    var alts = [];
+    if (rangeM) {
+      var a = parseInt(rangeM[1], 10), b = parseInt(rangeM[2], 10);
+      var step = a <= b ? 1 : -1;
+      if (Math.abs(b - a) <= 100) {
+        for (var k = a; step > 0 ? k <= b : k >= b; k += step) alts.push(String(k));
+      } else {
+        return [word];
+      }
+    } else {
+      var parts = [], cur = '', d2 = 0;
+      for (var j = 0; j < inner.length; j++) {
+        var c = inner[j];
+        if (c === '{') { d2++; cur += c; }
+        else if (c === '}') { d2--; cur += c; }
+        else if (c === ',' && d2 === 0) { parts.push(cur); cur = ''; }
+        else cur += c;
+      }
+      parts.push(cur);
+      if (parts.length < 2) return [word];
+      alts = parts;
+    }
+    var out = [];
+    alts.forEach(function (alt) {
+      expandBracesWord(pre + alt + suf).forEach(function (x) { out.push(x); });
+    });
+    return out;
   }
 
   function tokenize(line) {
@@ -112,8 +195,8 @@
     for (var i = 0; i < line.length; i++) {
       var c = line[i];
       if (q) {
-        if (q === '"' && c === '\\' && (line[i + 1] === '"' || line[i + 1] === '\\')) {
-          cur += line[i + 1];
+        if (q === '"' && c === '\\' && (line[i + 1] === '"' || line[i + 1] === '\\' || line[i + 1] === '$')) {
+          cur += (line[i + 1] === '$') ? '\u0001$' : line[i + 1];
           i++;
           continue;
         }
@@ -126,6 +209,12 @@
         }
         if (c === q) { flushPart(); q = null; }
         else { cur += c; }
+        continue;
+      }
+      if (c === '\\' && i + 1 < line.length) {
+        cur += line[i + 1];
+        has = true;
+        i++;
         continue;
       }
       if (c === '#' && !has) { break; }
@@ -144,6 +233,12 @@
       if (c === ' ' || c === '\t') { push(); continue; }
       if (c === ';') { push(); toks.push({ t: 'sep', v: ';' }); continue; }
       if (c === '&' && line[i + 1] === '&') { push(); toks.push({ t: 'sep', v: '&&' }); i++; continue; }
+      if (c === '&' && line[i + 1] === '>') {
+        push();
+        if (line[i + 2] === '>') { toks.push({ t: 'op', v: '&>>' }); i += 2; }
+        else { toks.push({ t: 'op', v: '&>' }); i++; }
+        continue;
+      }
       if (c === '|') {
         push();
         if (line[i + 1] === '|') { toks.push({ t: 'sep', v: '||' }); i++; }
@@ -153,11 +248,21 @@
       if (c === '2' && line[i + 1] === '>' && !has) {
         if (line.slice(i, i + 4) === '2>&1') { toks.push({ t: 'op', v: '2>&1' }); i += 3; continue; }
         if (line.slice(i, i + 11) === '2>/dev/null') { toks.push({ t: 'op', v: '2>/dev/null' }); i += 10; continue; }
+        if (line[i + 2] === '>') { toks.push({ t: 'op', v: '2>>' }); i += 2; continue; }
+        toks.push({ t: 'op', v: '2>' }); i++; continue;
+      }
+      if (c === '>' && line[i + 1] === '&' && line[i + 2] === '2') {
+        push(); toks.push({ t: 'op', v: '>&2' }); i += 2; continue;
       }
       if (c === '>') {
         push();
         if (line[i + 1] === '>') { toks.push({ t: 'op', v: '>>' }); i++; } else { toks.push({ t: 'op', v: '>' }); }
         continue;
+      }
+      if (c === '<') {
+        push();
+        if (line[i + 1] === '<' && line[i + 2] === '<') { toks.push({ t: 'op', v: '<<<' }); i += 2; continue; }
+        toks.push({ t: 'op', v: '<' }); continue;
       }
       cur += c; has = true;
     }
@@ -180,9 +285,17 @@
     this.history = [];
     this.lastCode = 0;
     this.vars = Object.create(null);
+    this.arrays = Object.create(null);
+    this.exported = Object.create(null);
+    this.readonlyVars = Object.create(null);
+    this.funcs = Object.create(null);
+    this._localFrames = [];
+    this._opts = { errexit: false, nounset: false, xtrace: false, pipefail: false, nullglob: false };
+    this._exitTrap = null;
     this._scriptArgs = null;
     this._scriptName = null;
     this._subDepth = 0;
+    this._tmpSeq = 1000;
   }
 
   Shell.defaultTree = defaultTree;
@@ -215,6 +328,18 @@
     return n;
   };
 
+  P.resolveNode = function (abs, followLast) {
+    var n = this.get(abs);
+    var guard = 0;
+    while (followLast && n && n.symlink && guard < 8) {
+      var sp = this.split(abs);
+      abs = n.symlink[0] === '/' ? this.abs(n.symlink) : this.abs(sp.dir + '/' + n.symlink);
+      n = this.get(abs);
+      guard++;
+    }
+    return { abs: abs, node: n };
+  };
+
   // Kiểm tra quyền đi qua (x) trên các thư mục cha
   P.canTraverse = function (abs) {
     if (this.asRoot) return true;
@@ -242,27 +367,48 @@
     var d = this.cwd === this.home ? '~' : (this.cwd.indexOf(this.home + '/') === 0 ? '~' + this.cwd.slice(this.home.length) : this.cwd);
     return this.user + '@' + this.host + ':' + d + '$ ';
   };
-  P.readFile = function (path) { var n = this.get(this.abs(path)); return n && n.type === 'file' ? n.content : null; };
+  P.readFile = function (path) {
+    var r = this.resolveNode(this.abs(path), true);
+    return r.node && r.node.type === 'file' ? r.node.content : null;
+  };
   P.readUserFile = function (path, cmdName) {
     var a = this.abs(path);
     if (!this.canTraverse(a)) return { err: cmdName + ': ' + path + ': Permission denied\n' };
     var n = this.get(a);
     if (!n) return { err: cmdName + ': ' + path + ': No such file or directory\n' };
     if (n.symlink) {
-      var sp = this.split(a);
-      var targetAbs = n.symlink[0] === '/' ? this.abs(n.symlink) : this.abs(sp.dir + '/' + n.symlink);
-      var tn = this.get(targetAbs);
-      if (!tn) return { err: cmdName + ': ' + path + ': No such file or directory\n' };
-      n = tn;
+      var res = this.resolveNode(a, true);
+      if (!res.node) return { err: cmdName + ': ' + path + ': No such file or directory\n' };
+      n = res.node;
     }
     if (n.type === 'dir') return { err: cmdName + ': ' + path + ': Is a directory\n' };
     if (!this.canRead(n)) return { err: cmdName + ': ' + path + ': Permission denied\n' };
     return { content: n.content };
   };
+
+  P.setVar = function (k, v, isLocal) {
+    if (this.readonlyVars[k]) return 'bash: ' + k + ': readonly variable\n';
+    if (isLocal && this._localFrames.length) {
+      var frame = this._localFrames[this._localFrames.length - 1];
+      if (!Object.prototype.hasOwnProperty.call(frame, k)) {
+        frame[k] = Object.prototype.hasOwnProperty.call(this.vars, k) ? { existed: true, val: this.vars[k] } : { existed: false };
+      }
+    }
+    this.vars[k] = String(v);
+    delete this.arrays[k];
+    return '';
+  };
+
   P.getVar = function (k) {
     if (k === '?') return String(this.lastCode);
+    if (k === '$') return '1450';
+    if (k === '!') return '1451';
     if (k === 'HOME') return Object.prototype.hasOwnProperty.call(this.vars, 'HOME') ? this.vars.HOME : this.home;
-    if (k === 'USER') return this.asRoot ? 'root' : (Object.prototype.hasOwnProperty.call(this.vars, 'USER') ? this.vars.USER : this.user);
+    if (k === 'USER' || k === 'LOGNAME') return this.asRoot ? 'root' : (Object.prototype.hasOwnProperty.call(this.vars, 'USER') ? this.vars.USER : this.user);
+    if (k === 'HOSTNAME') return (this.readFile('/etc/hostname') || this.host).trim();
+    if (k === 'SHELL') return '/bin/bash';
+    if (k === 'PATH') return Object.prototype.hasOwnProperty.call(this.vars, 'PATH') ? this.vars.PATH : '/usr/local/bin:/usr/bin:/bin:/usr/sbin';
+    if (k === 'BASH_VERSION') return '5.1.8(1)-release';
     if (k === 'PWD') return this.cwd;
     if (k === '#') return String(this._scriptArgs ? this._scriptArgs.length : 0);
     if (k === '@' || k === '*') return (this._scriptArgs || []).join(' ');
@@ -271,17 +417,76 @@
       var idx = parseInt(k, 10) - 1;
       return (this._scriptArgs && idx >= 0 && idx < this._scriptArgs.length) ? this._scriptArgs[idx] : '';
     }
+    if (Object.prototype.hasOwnProperty.call(this.arrays, k)) return this.arrays[k][0] || '';
     return Object.prototype.hasOwnProperty.call(this.vars, k) ? this.vars[k] : '';
+  };
+
+  P.hasVar = function (k) {
+    if (['?', '$', '!', 'HOME', 'USER', 'LOGNAME', 'HOSTNAME', 'SHELL', 'PATH', 'PWD', '#', '@', '*', '0', 'BASH_VERSION'].indexOf(k) >= 0) return true;
+    if (/^\d+$/.test(k)) {
+      var idx = parseInt(k, 10) - 1;
+      return !!(this._scriptArgs && idx >= 0 && idx < this._scriptArgs.length);
+    }
+    return Object.prototype.hasOwnProperty.call(this.vars, k) || Object.prototype.hasOwnProperty.call(this.arrays, k);
   };
 
   P.evalArith = function (expr) {
     var self = this;
+    var trimmed = expr.trim();
+    // Hỗ trợ nhanh a++, ++a, a--, --a, a += b, a = expr
+    var incM = /^([A-Za-z_][A-Za-z0-9_]*)\s*(\+\+|--)$/.exec(trimmed);
+    if (incM) {
+      var cur = parseInt(self.getVar(incM[1]), 10) || 0;
+      var nxt = incM[2] === '++' ? cur + 1 : cur - 1;
+      self.setVar(incM[1], String(nxt));
+      return String(cur);
+    }
+    var preM = /^(\+\+|--)\s*([A-Za-z_][A-Za-z0-9_]*)$/.exec(trimmed);
+    if (preM) {
+      var curP = parseInt(self.getVar(preM[2]), 10) || 0;
+      var nxtP = preM[1] === '++' ? curP + 1 : curP - 1;
+      self.setVar(preM[2], String(nxtP));
+      return String(nxtP);
+    }
+    var assignM = /^([A-Za-z_][A-Za-z0-9_]*)\s*(\+=|-=|\*=|\/=|%=|=)\s*(.+)$/.exec(trimmed);
+    if (assignM && assignM[2] !== '==') {
+      var rhsVal = parseInt(self.evalArith(assignM[3]), 10) || 0;
+      var lhsVal = parseInt(self.getVar(assignM[1]), 10) || 0;
+      var resVal = rhsVal;
+      if (assignM[2] === '+=') resVal = lhsVal + rhsVal;
+      else if (assignM[2] === '-=') resVal = lhsVal - rhsVal;
+      else if (assignM[2] === '*=') resVal = lhsVal * rhsVal;
+      else if (assignM[2] === '/=') resVal = rhsVal ? Math.trunc(lhsVal / rhsVal) : 0;
+      else if (assignM[2] === '%=') resVal = rhsVal ? (lhsVal % rhsVal) : 0;
+      self.setVar(assignM[1], String(resVal));
+      return String(resVal);
+    }
+
     var s = expr.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*|\d+)\}|\$([A-Za-z_][A-Za-z0-9_]*|\d+)|([A-Za-z_][A-Za-z0-9_]*)/g, function (m, b, d, bare) {
       var raw = self.getVar(b || d || bare);
       return /^-?\d+$/.test(raw.trim()) ? raw.trim() : '0';
     });
     var pos = 0;
     function skip() { while (pos < s.length && /\s/.test(s[pos])) pos++; }
+    function parseCmp() {
+      var v = parseExpr();
+      skip();
+      var two = s.slice(pos, pos + 2);
+      if (two === '<=' || two === '>=' || two === '==' || two === '!=') {
+        pos += 2;
+        var r = parseExpr();
+        if (two === '<=') return v <= r ? 1 : 0;
+        if (two === '>=') return v >= r ? 1 : 0;
+        if (two === '==') return v === r ? 1 : 0;
+        return v !== r ? 1 : 0;
+      }
+      if (s[pos] === '<' || s[pos] === '>') {
+        var op = s[pos++];
+        var r2 = parseExpr();
+        return op === '<' ? (v < r2 ? 1 : 0) : (v > r2 ? 1 : 0);
+      }
+      return v;
+    }
     function parseExpr() {
       var v = parseTerm();
       while (true) {
@@ -309,7 +514,7 @@
       if (s[pos] === '-') { pos++; return -parseFactor(); }
       if (s[pos] === '(') {
         pos++;
-        var v = parseExpr();
+        var v = parseCmp();
         skip();
         if (s[pos] === ')') pos++;
         return v;
@@ -318,12 +523,69 @@
       if (m) { pos += m[0].length; return parseInt(m[0], 10); }
       return 0;
     }
-    return String(parseExpr());
+    return String(parseCmp());
+  };
+
+  function stripPrefix(val, pat, longest) {
+    var reStr = pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, longest ? '.*' : '.*?').replace(/\?/g, '.');
+    var re = new RegExp('^' + reStr);
+    return val.replace(re, '');
+  }
+  function stripSuffix(val, pat, longest) {
+    var reStr = pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+    if (longest) {
+      for (var i = 0; i <= val.length; i++) {
+        if (new RegExp('^' + reStr + '$').test(val.slice(i))) return val.slice(0, i);
+      }
+      return val;
+    }
+    for (var j = val.length; j >= 0; j--) {
+      if (new RegExp('^' + reStr + '$').test(val.slice(j))) return val.slice(0, j);
+    }
+    return val;
+  }
+
+  P.expandParam = function (body) {
+    // ${#arr[@]} or ${#arr[*]}
+    var mArrLen = /^#([A-Za-z_][A-Za-z0-9_]*)\[[@*]\]$/.exec(body);
+    if (mArrLen) {
+      var a = this.arrays[mArrLen[1]];
+      if (a) return String(a.length);
+      return Object.prototype.hasOwnProperty.call(this.vars, mArrLen[1]) ? '1' : '0';
+    }
+    // ${#var}
+    var mLen = /^#([A-Za-z_][A-Za-z0-9_]*|\d+)$/.exec(body);
+    if (mLen) return String(this.getVar(mLen[1]).length);
+    // ${arr[idx]} or ${arr[@]} or ${arr[*]}
+    var mArr = /^([A-Za-z_][A-Za-z0-9_]*)\[([^\]]+)\]$/.exec(body);
+    if (mArr) {
+      var arr = this.arrays[mArr[1]];
+      if (mArr[2] === '@' || mArr[2] === '*') {
+        return arr ? arr.join(' ') : this.getVar(mArr[1]);
+      }
+      var idx = parseInt(this.evalArith(mArr[2]), 10);
+      if (arr) return (idx >= 0 && idx < arr.length) ? arr[idx] : '';
+      return idx === 0 ? this.getVar(mArr[1]) : '';
+    }
+    // ${var:-default}, ${var:=default}, ${var##pat}, ${var#pat}, ${var%%pat}, ${var%pat}
+    var mOp = /^([A-Za-z_][A-Za-z0-9_]*|\d+)(:-|:=|##|#|%%|%)(.*)$/.exec(body);
+    if (mOp) {
+      var k = mOp[1], op = mOp[2], arg = this.expandVars(mOp[3]);
+      var cur = this.getVar(k);
+      if (op === ':-') return cur ? cur : arg;
+      if (op === ':=') { if (!cur) this.setVar(k, arg); return cur ? cur : arg; }
+      if (op === '##') return stripPrefix(cur, arg, true);
+      if (op === '#') return stripPrefix(cur, arg, false);
+      if (op === '%%') return stripSuffix(cur, arg, true);
+      if (op === '%') return stripSuffix(cur, arg, false);
+    }
+    return this.getVar(body);
   };
 
   P.expandVars = function (s) {
     var out = '';
     for (var i = 0; i < s.length; i++) {
+      if (s[i] === '\u0001' && s[i + 1] === '$') { out += '$'; i++; continue; }
       if (s[i] !== '$') { out += s[i]; continue; }
       var nxt = s[i + 1];
       if (nxt === '(') {
@@ -333,7 +595,7 @@
           out += this.evalArith(s.slice(i + 3, sub.end - 2));
         } else {
           var inner = s.slice(i + 2, sub.end - 1);
-          if (this._subDepth < 5) {
+          if (this._subDepth < 6) {
             this._subDepth++;
             try {
               var sr = this.run(inner, { noHistory: true });
@@ -347,14 +609,19 @@
         continue;
       }
       if (nxt === '{') {
-        var close = s.indexOf('}', i + 2);
-        if (close > i + 2) {
-          out += this.getVar(s.slice(i + 2, close));
-          i = close;
+        var depth = 1, j = i + 2;
+        while (j < s.length && depth > 0) {
+          if (s[j] === '{') depth++;
+          else if (s[j] === '}') depth--;
+          j++;
+        }
+        if (depth === 0) {
+          out += this.expandParam(s.slice(i + 2, j - 1));
+          i = j - 1;
           continue;
         }
       }
-      if (nxt === '?' || nxt === '#' || nxt === '@' || nxt === '*' || (nxt >= '0' && nxt <= '9')) {
+      if (nxt === '?' || nxt === '#' || nxt === '@' || nxt === '*' || nxt === '$' || nxt === '!' || (nxt >= '0' && nxt <= '9')) {
         out += this.getVar(nxt);
         i++;
         continue;
@@ -369,6 +636,7 @@
     }
     return out;
   };
+
   P.expandToken = function (t) {
     var self = this;
     if (t.parts && t.parts.length) {
@@ -376,10 +644,57 @@
     }
     return t.qtype === "'" ? t.v : this.expandVars(t.v);
   };
+
+  // Mở rộng token thành danh sách đối số (hỗ trợ đúng "${arr[@]}" và "$@" giữ nguyên khoảng trắng)
+  P.expandTokenMulti = function (t) {
+    if (t.parts && t.parts.length === 1 && t.parts[0].qtype === '"') {
+      var raw = t.parts[0].v;
+      if (raw === '$@') return (this._scriptArgs || []).slice();
+      var mArrAt = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\[@\]\}$/.exec(raw);
+      if (mArrAt) {
+        if (this.arrays[mArrAt[1]]) return this.arrays[mArrAt[1]].slice();
+        var sv = this.getVar(mArrAt[1]);
+        return sv ? [sv] : [];
+      }
+    }
+    if (!t.quoted) {
+      var rawU = t.v;
+      if (rawU === '$@' || rawU === '$*') {
+        var sList = [];
+        (this._scriptArgs || []).forEach(function (arg) {
+          arg.split(/\s+/).filter(Boolean).forEach(function (w) { sList.push(w); });
+        });
+        return sList;
+      }
+      var mArrU = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\[[@*]\]\}$/.exec(rawU);
+      if (mArrU && this.arrays[mArrU[1]]) {
+        var uList = [];
+        this.arrays[mArrU[1]].forEach(function (el) {
+          String(el).split(/\s+/).filter(Boolean).forEach(function (w) { uList.push(w); });
+        });
+        return uList;
+      }
+      var expanded = this.expandToken(t);
+      var braced = expandBracesWord(expanded);
+      var finalWords = [];
+      var self = this;
+      braced.forEach(function (bw) {
+        // Nếu là biến không nháy (có chứa khoảng trắng), tách từ như Bash
+        var hasBareVar = t.parts && t.parts.some(function (p) { return !p.qtype && /\$[A-Za-z_{]/.test(p.v); });
+        var pieces = (hasBareVar && /\s/.test(bw)) ? bw.trim().split(/\s+/).filter(Boolean) : [bw];
+        pieces.forEach(function (pc) {
+          Array.prototype.push.apply(finalWords, self.glob(pc));
+        });
+      });
+      return finalWords;
+    }
+    return [this.expandToken(t)];
+  };
+
   P.exists = function (path) { return !!this.get(this.abs(path)); };
   P.node = function (path) { return this.get(this.abs(path)); };
 
-  // glob: chỉ hỗ trợ ở phần cuối của đường dẫn
+  // glob: hỗ trợ ở phần cuối của đường dẫn
   P.glob = function (arg) {
     if (!/[*?]/.test(arg)) return [arg];
     var i = arg.lastIndexOf('/');
@@ -389,66 +704,455 @@
     if (!this.canTraverse(dAbs)) return [arg];
     var dn = this.get(dAbs);
     if (!dn || dn.type !== 'dir' || !this.canRead(dn) || !this.canExec(dn)) return [arg];
-    var re = new RegExp('^' + pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
+    var re = globToRegex(pat);
     var out = Object.keys(dn.children).sort().filter(function (n) {
       return re.test(n) && (n[0] !== '.' || pat[0] === '.');
     }).map(function (n) { return dpart + n; });
-    return out.length ? out : [arg];
+    if (out.length) return out;
+    return this._opts.nullglob ? [] : [arg];
   };
 
-  function splitLogicalLines(src) {
-    if (src.indexOf('\n') < 0) return [src];
-    var out = [], cur = '', q = null;
-    for (var i = 0; i < src.length; i++) {
-      var c = src[i];
-      if (q) {
-        if (q === '"' && c === '\\' && (src[i + 1] === '"' || src[i + 1] === '\\')) {
-          cur += c + src[i + 1]; i++; continue;
+  // Phân tích khối nhiều dòng kèm heredoc (<< 'EOF')
+  function parseSourceItems(src) {
+    var rawLines = src.replace(/\r\n?/g, '\n').split('\n');
+    var items = [];
+    for (var i = 0; i < rawLines.length; i++) {
+      var ln = rawLines[i];
+      var hd = /<<(-?)\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\2\s*$/.exec(ln);
+      if (hd && !/^\s*#/.test(ln)) {
+        var stripTab = hd[1] === '-';
+        var quoted = !!hd[2];
+        var delim = hd[3];
+        var cmdPart = ln.slice(0, hd.index).trim();
+        var bodyLines = [];
+        i++;
+        while (i < rawLines.length) {
+          var check = stripTab ? rawLines[i].replace(/^\t+/, '') : rawLines[i];
+          if (check === delim) break;
+          bodyLines.push(check);
+          i++;
         }
+        items.push({ line: cmdPart, heredoc: bodyLines.join('\n') + (bodyLines.length ? '\n' : ''), hdQuoted: quoted });
+      } else {
+        items.push({ line: ln, heredoc: null, hdQuoted: false });
+      }
+    }
+    return items;
+  }
+
+  // Tách 1 dòng có chứa từ khóa khối (if ...; then ...; fi | for ...; do ...; done | case ... esac | fn() { ... })
+  function expandOneLineBlock(line) {
+    var t = line.trim();
+    if (!/^(if|elif|for|while|until|case)\b/.test(t) && !/^[A-Za-z_][A-Za-z0-9_]*\s*\(\s*\)\s*\{/.test(t) && !/^function\s+[A-Za-z_][A-Za-z0-9_]*\s*(\(\s*\))?\s*\{/.test(t)) {
+      return [t];
+    }
+    var out = [], cur = '', q = null, paren = 0;
+    for (var i = 0; i < t.length; i++) {
+      var c = t[i];
+      if (q) {
+        if (q === '"' && c === '\\' && i + 1 < t.length) { cur += c + t[i + 1]; i++; continue; }
         if (c === q) q = null;
         cur += c; continue;
       }
       if (c === '"' || c === "'") { q = c; cur += c; continue; }
-      if (c === '$' && src[i + 1] === '(') {
-        var sub = readSubst(src, i);
-        if (sub.closed) { cur += src.slice(i, sub.end); i = sub.end - 1; continue; }
+      if (c === '(') { paren++; cur += c; continue; }
+      if (c === ')') { if (paren > 0) paren--; cur += c; continue; }
+      if (c === ';' && t[i + 1] === ';') {
+        cur += ';;'; i++;
+        if (cur.trim()) out.push(cur.trim());
+        cur = ''; continue;
       }
-      if (c === '\r') continue;
-      if (c === '\n') { out.push(cur); cur = ''; continue; }
+      if (c === ';' && paren === 0) {
+        if (cur.trim()) out.push(cur.trim());
+        cur = ''; continue;
+      }
+      if (c === '{' && paren === 0 && /^(function\s+)?[A-Za-z_][A-Za-z0-9_]*\s*(\(\s*\))?\s*$/.test(cur)) {
+        out.push(cur.trim() + ' {'); cur = ''; continue;
+      }
+      if (c === '}' && paren === 0 && cur.trim() === '') {
+        out.push('}'); continue;
+      }
+      if (c === '}' && paren === 0 && /;\s*$/.test(cur)) {
+        if (cur.trim()) out.push(cur.trim());
+        out.push('}'); cur = ''; continue;
+      }
       cur += c;
     }
-    if (cur) out.push(cur);
-    return out;
+    if (cur.trim()) out.push(cur.trim());
+    // Tách thêm các từ khóa dẫn đầu: "then echo x" -> ["then", "echo x"], "do echo x" -> ["do", "echo x"], "else echo x" -> ["else", "echo x"]
+    var norm = [];
+    out.forEach(function (seg) {
+      var m = /^(then|do|else)\s+(.+)$/.exec(seg);
+      if (m) { norm.push(m[1]); norm.push(m[2]); }
+      else {
+        var mEnd = /^(.+?)\s+(fi|done|esac|\})$/.exec(seg);
+        if (mEnd && !/^\s*(echo|printf)\b/.test(mEnd[1])) { norm.push(mEnd[1]); norm.push(mEnd[2]); }
+        else norm.push(seg);
+      }
+    });
+    return norm;
+  }
+
+  function hasCompoundSyntax(src) {
+    var trimmed = src.trim();
+    if (/<<-?\s*['"]?[A-Za-z_]/.test(src)) return true;
+    if (src.indexOf('\n') >= 0) return true;
+    return /^(if|for|while|until|case)\b/.test(trimmed) ||
+      /^[A-Za-z_][A-Za-z0-9_]*\s*\(\s*\)\s*\{/.test(trimmed) ||
+      /^function\s+[A-Za-z_][A-Za-z0-9_]*/.test(trimmed) ||
+      /^\(\(.*\)\)$/.test(trimmed);
   }
 
   P.run = function (line, opts) {
     var trimmed = line.trim();
     if (!trimmed || trimmed[0] === '#') return { out: '', err: '', code: 0 };
-    var logical = splitLogicalLines(line);
-    if (logical.length > 1) {
+    if (hasCompoundSyntax(line)) {
       if (!(opts && opts.noHistory)) this.history.push(trimmed);
-      var mOut = '', mErr = '', mCode = 0, mClear = false;
-      for (var li = 0; li < logical.length; li++) {
-        var sub = logical[li].trim();
-        if (!sub || sub[0] === '#') continue;
-        var lr = this.run(sub, { noHistory: true });
-        if (lr.clear) { mOut = ''; mErr = ''; mClear = true; }
-        mOut += lr.out || '';
-        mErr += lr.err || '';
-        mCode = lr.code || 0;
-        if (lr.exit) return { out: mOut, err: mErr, code: mCode, clear: mClear, exit: true };
-      }
-      return { out: mOut, err: mErr, code: mCode, clear: mClear };
+      var rawItems = parseSourceItems(line);
+      var items = [];
+      rawItems.forEach(function (it) {
+        if (it.heredoc != null) { items.push(it); return; }
+        var subLines = expandOneLineBlock(it.line);
+        subLines.forEach(function (sl) { items.push({ line: sl, heredoc: null, hdQuoted: false }); });
+      });
+      return this.execBlock(items, 0, items.length);
     }
-    line = trimmed;
+    return this.runSimpleLine(trimmed, opts);
+  };
+
+  P.execBlock = function (items, start, end) {
+    var out = '', err = '', code = 0, didClear = false;
+    var self = this;
+
+    function mergeRes(r) {
+      if (!r) return;
+      if (r.clear) { out = ''; err = ''; didClear = true; }
+      out += r.out || '';
+      err += r.err || '';
+      if (r.code != null) code = r.code;
+    }
+
+    function findMatching(idx, openRe, closeRe) {
+      var depth = 0;
+      for (var k = idx; k < end; k++) {
+        var s = items[k].line.trim();
+        if (!s || s[0] === '#') continue;
+        if (openRe.test(s)) depth++;
+        if (closeRe.test(s)) {
+          depth--;
+          if (depth === 0) return k;
+        }
+      }
+      return -1;
+    }
+
+    for (var i = start; i < end; i++) {
+      var it = items[i];
+      var s = it.line.trim();
+      if (!s || s[0] === '#') continue;
+
+      // 1) Định nghĩa hàm: name() { ... } hoặc function name { ... }
+      var fnM = /^(?:function\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(\s*\))?\s*\{(.*)$/.exec(s);
+      if (fnM && !/^(if|for|while|until|case)\b/.test(fnM[1])) {
+        var fnName = fnM[1];
+        var restAfterBrace = fnM[2].trim();
+        var fnBody = [];
+        if (restAfterBrace && /\}\s*$/.test(restAfterBrace)) {
+          var inlineBody = restAfterBrace.replace(/\}\s*$/, '').trim();
+          expandOneLineBlock(inlineBody).forEach(function (sl) { fnBody.push({ line: sl, heredoc: null, hdQuoted: false }); });
+        } else {
+          if (restAfterBrace) fnBody.push({ line: restAfterBrace, heredoc: null, hdQuoted: false });
+          var depth = 1;
+          var j = i + 1;
+          while (j < end && depth > 0) {
+            var ln = items[j].line.trim();
+            if (/\{\s*$/.test(ln) && !/^#/.test(ln)) depth++;
+            if (/^\}/.test(ln)) {
+              depth--;
+              if (depth === 0) break;
+            }
+            fnBody.push(items[j]);
+            j++;
+          }
+          if (depth !== 0) {
+            err += 'bash: syntax error: unexpected end of file (missing `}\')\n';
+            self.lastCode = 2;
+            return { out: out, err: err, code: 2, clear: didClear };
+          }
+          i = j;
+        }
+        self.funcs[fnName] = fnBody;
+        code = 0; self.lastCode = 0;
+        continue;
+      }
+
+      // 2) if ... then ... [elif ...] [else ...] fi
+      if (/^if\s+/.test(s)) {
+        var fiIdx = findMatching(i, /^if\s+/, /^fi(\s|;|$)/);
+        if (fiIdx < 0) {
+          err += 'bash: syntax error: unexpected end of file (missing `fi\')\n';
+          self.lastCode = 2;
+          return { out: out, err: err, code: 2, clear: didClear };
+        }
+        // Tách nhánh if / elif / else ở depth 0
+        var branches = [];
+        var curCond = s.replace(/^if\s+/, '').replace(/;\s*then\s*$/, '').trim();
+        var curStart = i + 1;
+        if (curStart < fiIdx && items[curStart].line.trim() === 'then') curStart++;
+        var depthIf = 0;
+        for (var k = curStart; k < fiIdx; k++) {
+          var lk = items[k].line.trim();
+          if (/^if\s+/.test(lk)) { depthIf++; continue; }
+          if (/^fi(\s|;|$)/.test(lk)) { depthIf--; continue; }
+          if (depthIf === 0 && /^elif\s+/.test(lk)) {
+            branches.push({ cond: curCond, from: curStart, to: k });
+            curCond = lk.replace(/^elif\s+/, '').replace(/;\s*then\s*$/, '').trim();
+            curStart = k + 1;
+            if (curStart < fiIdx && items[curStart].line.trim() === 'then') curStart++;
+          } else if (depthIf === 0 && /^else(\s|;|$)/.test(lk)) {
+            branches.push({ cond: curCond, from: curStart, to: k });
+            curCond = null;
+            curStart = k + 1;
+          }
+        }
+        branches.push({ cond: curCond, from: curStart, to: fiIdx });
+        var matched = false;
+        for (var b = 0; b < branches.length; b++) {
+          var br = branches[b];
+          var ok = true;
+          if (br.cond !== null) {
+            var cr = self.run(br.cond, { noHistory: true });
+            out += cr.out || ''; err += cr.err || '';
+            ok = (cr.code === 0);
+          }
+          if (ok) {
+            matched = true;
+            var brRes = self.execBlock(items, br.from, br.to);
+            mergeRes(brRes);
+            if (brRes.exit || brRes.ret || brRes.brk || brRes.cont) {
+              return { out: out, err: err, code: code, clear: didClear, exit: brRes.exit, ret: brRes.ret, brk: brRes.brk, cont: brRes.cont };
+            }
+            break;
+          }
+        }
+        if (!matched) { code = 0; self.lastCode = 0; }
+        i = fiIdx;
+        continue;
+      }
+
+      // 3) for ... do ... done
+      if (/^for\s+/.test(s)) {
+        var doneIdx = findMatching(i, /^(for|while|until)\s+/, /^done(\s|;|$)/);
+        if (doneIdx < 0) {
+          err += 'bash: syntax error: unexpected end of file (missing `done\')\n';
+          self.lastCode = 2;
+          return { out: out, err: err, code: 2, clear: didClear };
+        }
+        var bodyStart = i + 1;
+        if (bodyStart < doneIdx && items[bodyStart].line.trim() === 'do') bodyStart++;
+        var header = s.replace(/^for\s+/, '').replace(/;\s*do\s*$/, '').trim();
+        var cStyle = /^\(\(\s*([^;]*);\s*([^;]*);\s*([^)]*)\)\)$/.exec(header);
+        var safety = 0;
+        if (cStyle) {
+          if (cStyle[1].trim()) self.evalArith(cStyle[1].trim());
+          while (safety++ < 500) {
+            var condOk = !cStyle[2].trim() || parseInt(self.evalArith(cStyle[2].trim()), 10) !== 0;
+            if (!condOk) break;
+            var lrC = self.execBlock(items, bodyStart, doneIdx);
+            mergeRes(lrC);
+            if (lrC.exit || lrC.ret) return { out: out, err: err, code: code, clear: didClear, exit: lrC.exit, ret: lrC.ret };
+            if (lrC.brk) break;
+            if (cStyle[3].trim()) self.evalArith(cStyle[3].trim());
+          }
+        } else {
+          var fIn = /^([A-Za-z_][A-Za-z0-9_]*)\s+in\s*(.*)$/.exec(header);
+          if (!fIn) {
+            err += 'bash: syntax error near `for\'\n'; self.lastCode = 2;
+            return { out: out, err: err, code: 2, clear: didClear };
+          }
+          var varName = fIn[1];
+          var listTk = tokenize(fIn[2]);
+          if (listTk.error) { err += 'bash: ' + listTk.error + '\n'; self.lastCode = 2; return { out: out, err: err, code: 2 }; }
+          var vals = [];
+          listTk.toks.forEach(function (tk) {
+            Array.prototype.push.apply(vals, self.expandTokenMulti(tk));
+          });
+          for (var vi = 0; vi < vals.length && safety++ < 500; vi++) {
+            self.setVar(varName, vals[vi]);
+            var lrF = self.execBlock(items, bodyStart, doneIdx);
+            mergeRes(lrF);
+            if (lrF.exit || lrF.ret) return { out: out, err: err, code: code, clear: didClear, exit: lrF.exit, ret: lrF.ret };
+            if (lrF.brk) break;
+          }
+        }
+        i = doneIdx;
+        continue;
+      }
+
+      // 4) while / until ... do ... done [< file]
+      if (/^(while|until)\s+/.test(s)) {
+        var isUntil = /^until\s+/.test(s);
+        var wDoneIdx = findMatching(i, /^(for|while|until)\s+/, /^done(\s|<|;|$)/);
+        if (wDoneIdx < 0) {
+          err += 'bash: syntax error: unexpected end of file (missing `done\')\n';
+          self.lastCode = 2;
+          return { out: out, err: err, code: 2, clear: didClear };
+        }
+        var wCond = s.replace(/^(while|until)\s+/, '').replace(/;\s*do\s*$/, '').trim();
+        var wBodyStart = i + 1;
+        if (wBodyStart < wDoneIdx && items[wBodyStart].line.trim() === 'do') wBodyStart++;
+        // Hỗ trợ `done < "$file"` cho mẫu `while IFS= read -r line; do ... done < file`
+        var doneLine = items[wDoneIdx].line.trim();
+        var inRedirM = /^done\s*<\s*(.+)$/.exec(doneLine);
+        var feedLines = null;
+        if (inRedirM) {
+          var rTk = tokenize(inRedirM[1].trim());
+          var fPath = (rTk.toks && rTk.toks[0]) ? self.expandToken(rTk.toks[0]) : '';
+          var rf = self.readUserFile(fPath, 'bash');
+          if (rf.err) { err += rf.err; code = 1; self.lastCode = 1; i = wDoneIdx; continue; }
+          feedLines = rf.content.replace(/\r\n?/g, '\n').split('\n');
+          if (feedLines.length && feedLines[feedLines.length - 1] === '') feedLines.pop();
+        }
+        var prevFeed = self._lineFeed;
+        if (feedLines) self._lineFeed = { lines: feedLines, idx: 0 };
+        try {
+          var wGuard = 0;
+          while (wGuard++ < 500) {
+            var wcr = self.run(wCond, { noHistory: true });
+            out += wcr.out || ''; err += wcr.err || '';
+            var keepGoing = isUntil ? (wcr.code !== 0) : (wcr.code === 0);
+            if (!keepGoing) break;
+            var wRes = self.execBlock(items, wBodyStart, wDoneIdx);
+            mergeRes(wRes);
+            if (wRes.exit || wRes.ret) return { out: out, err: err, code: code, clear: didClear, exit: wRes.exit, ret: wRes.ret };
+            if (wRes.brk) break;
+          }
+        } finally {
+          self._lineFeed = prevFeed;
+        }
+        i = wDoneIdx;
+        continue;
+      }
+
+      // 5) case WORD in ... esac
+      if (/^case\s+/.test(s)) {
+        var esacIdx = findMatching(i, /^case\s+/, /^esac(\s|;|$)/);
+        if (esacIdx < 0) {
+          err += 'bash: syntax error: unexpected end of file (missing `esac\')\n';
+          self.lastCode = 2;
+          return { out: out, err: err, code: 2, clear: didClear };
+        }
+        var cM = /^case\s+(.+?)\s+in\b/.exec(s);
+        var wordRaw = cM ? cM[1].trim() : '';
+        var wTk = tokenize(wordRaw);
+        var caseVal = (wTk.toks && wTk.toks[0]) ? self.expandToken(wTk.toks[0]) : '';
+        // Phân tích từng nhánh pat) ... ;;
+        var matchedCase = false;
+        var ci = i + 1;
+        while (ci < esacIdx) {
+          var cl = items[ci].line.trim();
+          if (!cl || cl[0] === '#') { ci++; continue; }
+          var patM = /^\(?([^)]+)\)\s*(.*)$/.exec(cl);
+          if (!patM) { ci++; continue; }
+          var pats = patM[1].split('|').map(function (p) { return p.trim().replace(/^['"]|['"]$/g, ''); });
+          var armItems = [];
+          var tail = patM[2].trim();
+          var endsHere = /;;\s*$/.test(tail);
+          if (tail) armItems.push({ line: tail.replace(/;;\s*$/, '').trim(), heredoc: null, hdQuoted: false });
+          if (!endsHere) {
+            ci++;
+            while (ci < esacIdx) {
+              var al = items[ci].line.trim();
+              if (/;;\s*$/.test(al)) {
+                var cleanAl = al.replace(/;;\s*$/, '').trim();
+                if (cleanAl) armItems.push({ line: cleanAl, heredoc: items[ci].heredoc, hdQuoted: items[ci].hdQuoted });
+                break;
+              }
+              armItems.push(items[ci]);
+              ci++;
+            }
+          }
+          if (!matchedCase && pats.some(function (p) { return globToRegex(p).test(caseVal); })) {
+            matchedCase = true;
+            var armRes = self.execBlock(armItems, 0, armItems.length);
+            mergeRes(armRes);
+            if (armRes.exit || armRes.ret || armRes.brk || armRes.cont) {
+              return { out: out, err: err, code: code, clear: didClear, exit: armRes.exit, ret: armRes.ret, brk: armRes.brk, cont: armRes.cont };
+            }
+          }
+          ci++;
+        }
+        i = esacIdx;
+        continue;
+      }
+
+      // 6) break / continue
+      if (s === 'break') return { out: out, err: err, code: 0, clear: didClear, brk: true };
+      if (s === 'continue') return { out: out, err: err, code: 0, clear: didClear, cont: true };
+
+      // 7) Biểu thức số học (( ... ))
+      if (/^\(\(.+\)\)$/.test(s)) {
+        var arVal = parseInt(self.evalArith(s.slice(2, -2)), 10) || 0;
+        code = arVal !== 0 ? 0 : 1;
+        self.lastCode = code;
+        continue;
+      }
+
+      // 8) Dòng lệnh thường (kèm heredoc nếu có)
+      var hdStdin = null;
+      if (it.heredoc != null) {
+        hdStdin = it.hdQuoted ? it.heredoc : self.expandVars(it.heredoc);
+      }
+      var res = self.runSimpleLine(s, { noHistory: true, initStdin: hdStdin });
+      mergeRes(res);
+      if (res.exit || res.ret) {
+        return { out: out, err: err, code: code, clear: didClear, exit: res.exit, ret: res.ret };
+      }
+      if (self._opts.errexit && code !== 0) {
+        return { out: out, err: err, code: code, clear: didClear, exit: true };
+      }
+    }
+    return { out: out, err: err, code: code, clear: didClear };
+  };
+
+  P.runSimpleLine = function (line, opts) {
+    line = line.trim();
+    if (!line || line[0] === '#') return { out: '', err: '', code: 0 };
     if (!(opts && opts.noHistory)) this.history.push(line);
+
+    // Kiểm tra gán mảng: arr=(a b "c d") hoặc arr+=(e f) hoặc arr[1]=x
+    var arrAssign = /^([A-Za-z_][A-Za-z0-9_]*)(\+?=)\((.*)\)$/.exec(line);
+    if (arrAssign) {
+      var aname = arrAssign[1], aop = arrAssign[2], ainner = arrAssign[3].trim();
+      var atk = tokenize(ainner);
+      if (atk.error) { this.lastCode = 2; return { out: '', err: 'bash: ' + atk.error + '\n', code: 2 }; }
+      var self = this;
+      var elems = [];
+      atk.toks.forEach(function (t) { Array.prototype.push.apply(elems, self.expandTokenMulti(t)); });
+      if (aop === '+=') this.arrays[aname] = (this.arrays[aname] || []).concat(elems);
+      else this.arrays[aname] = elems;
+      this.lastCode = 0;
+      return { out: '', err: '', code: 0 };
+    }
+    var arrEl = /^([A-Za-z_][A-Za-z0-9_]*)\[([^\]]+)\]=(.*)$/.exec(line);
+    if (arrEl) {
+      var aidx = parseInt(this.evalArith(arrEl[2]), 10) || 0;
+      if (!this.arrays[arrEl[1]]) this.arrays[arrEl[1]] = [];
+      var vtk = tokenize(arrEl[3]);
+      this.arrays[arrEl[1]][aidx] = (vtk.toks && vtk.toks[0]) ? this.expandToken(vtk.toks[0]) : '';
+      this.lastCode = 0;
+      return { out: '', err: '', code: 0 };
+    }
+
     var tk = tokenize(line);
     if (tk.error) { this.lastCode = 2; return { out: '', err: 'bash: ' + tk.error + '\n', code: 2 }; }
 
-    // Tách theo ; && ||
-    var chains = [], curTokens = [], lastSep = null;
+    // Tách theo ; && || (nhưng KHÔNG tách && || bên trong [[ ... ]])
+    var chains = [], curTokens = [], lastSep = null, inDblBracket = false;
     tk.toks.forEach(function (t) {
-      if (t.t === 'sep') {
+      if (t.t === 'w' && t.v === '[[') inDblBracket = true;
+      if (t.t === 'w' && t.v === ']]') inDblBracket = false;
+      if (t.t === 'sep' && !inDblBracket) {
         chains.push({ sep: lastSep, toks: curTokens });
         curTokens = [];
         lastSep = t.v;
@@ -458,29 +1162,36 @@
     });
     if (curTokens.length || lastSep) chains.push({ sep: lastSep, toks: curTokens });
 
-    var totalOut = '', totalErr = '', lastCode = 0, didClear = false, didExit = false;
+    var totalOut = '', totalErr = '', lastCode = 0, didClear = false, didExit = false, didRet = false;
     for (var c = 0; c < chains.length; c++) {
       var item = chains[c];
       if (!item.toks.length) continue;
       if (item.sep === '&&' && lastCode !== 0) continue;
       if (item.sep === '||' && lastCode === 0) continue;
-      var res = this.runPipeline(item.toks);
+      var res = this.runPipeline(item.toks, c === 0 && opts ? opts.initStdin : null);
       if (res.clear) { totalOut = ''; totalErr = ''; didClear = true; }
       totalOut += res.out || '';
       totalErr += res.err || '';
       lastCode = res.code != null ? res.code : (res.err ? 1 : 0);
       this.lastCode = lastCode;
       if (res.exit) { didExit = true; break; }
+      if (res.ret) { didRet = true; break; }
     }
-    return { out: totalOut, err: totalErr, code: lastCode, clear: didClear, exit: didExit };
+    return { out: totalOut, err: totalErr, code: lastCode, clear: didClear, exit: didExit, ret: didRet };
   };
 
-  P.execScript = function (path, requireExec, scriptArgs) {
+  P.execScript = function (path, requireExec, scriptArgs, scriptOpts) {
+    scriptOpts = scriptOpts || {};
     this._depth = (this._depth || 0) + 1;
-    if (this._depth > 5) { this._depth--; return { out: '', err: 'bash: recursion depth exceeded\n', code: 1 }; }
-    var prevArgs = this._scriptArgs, prevName = this._scriptName;
-    this._scriptArgs = scriptArgs || [];
-    this._scriptName = path;
+    if (this._depth > 8) { this._depth--; return { out: '', err: 'bash: recursion depth exceeded\n', code: 1 }; }
+    var prevArgs = this._scriptArgs, prevName = this._scriptName, prevTrap = this._exitTrap;
+    var prevOpts = { errexit: this._opts.errexit, nounset: this._opts.nounset, xtrace: this._opts.xtrace, pipefail: this._opts.pipefail, nullglob: this._opts.nullglob };
+    if (!scriptOpts.inCurrentShell) {
+      this._scriptArgs = scriptArgs || [];
+      this._scriptName = path;
+      this._exitTrap = null;
+    }
+    if (scriptOpts.xtrace) this._opts.xtrace = true;
     try {
       var a = this.abs(path);
       if (!this.canTraverse(a)) return { out: '', err: 'bash: ' + path + ': Permission denied\n', code: 126 };
@@ -502,22 +1213,71 @@
         if (meta.prints && meta.prints.length) return { out: meta.prints.join(''), err: '', code: 0 };
         return { out: 'Chuong trinh C ket thuc voi ma thoat 0.\n', err: '', code: 0 };
       }
-      var out = '', err = '', code = 0, didClear = false;
-      var rawLines = n.content.split(/\r?\n/);
-      for (var i = 0; i < rawLines.length; i++) {
-        var s = rawLines[i].trim();
-        if (!s || s[0] === '#') continue;
-        var res = this.run(s, { noHistory: true });
-        if (res.clear) { out = ''; err = ''; didClear = true; }
-        out += res.out || '';
-        err += res.err || '';
-        code = res.code || 0;
-        if (res.exit) break;
+      var rawItems = parseSourceItems(n.content);
+      var items = [];
+      rawItems.forEach(function (it) {
+        if (it.heredoc != null) { items.push(it); return; }
+        expandOneLineBlock(it.line).forEach(function (sl) { items.push({ line: sl, heredoc: null, hdQuoted: false }); });
+      });
+      if (scriptOpts.checkOnly) {
+        // Kiểm tra cú pháp cơ bản (-n): đếm cặp if/fi, for/while/until/done, case/esac, quotes
+        var dIf = 0, dLoop = 0, dCase = 0;
+        for (var ci = 0; ci < items.length; ci++) {
+          var cl = items[ci].line.trim();
+          if (!cl || cl[0] === '#') continue;
+          var chk = tokenize(cl);
+          if (chk.error) return { out: '', err: path + ': line ' + (ci + 1) + ': ' + chk.error + '\n', code: 2 };
+          if (/^if\s+/.test(cl)) dIf++;
+          if (/^fi(\s|;|$)/.test(cl)) dIf--;
+          if (/^(for|while|until)\s+/.test(cl)) dLoop++;
+          if (/^done(\s|<|;|$)/.test(cl)) dLoop--;
+          if (/^case\s+/.test(cl)) dCase++;
+          if (/^esac(\s|;|$)/.test(cl)) dCase--;
+        }
+        if (dIf !== 0) return { out: '', err: path + ': syntax error: unexpected end of file (missing fi)\n', code: 2 };
+        if (dLoop !== 0) return { out: '', err: path + ': syntax error: unexpected end of file (missing done)\n', code: 2 };
+        if (dCase !== 0) return { out: '', err: path + ': syntax error: unexpected end of file (missing esac)\n', code: 2 };
+        return { out: '', err: '', code: 0 };
       }
-      return { out: out, err: err, code: code, clear: didClear };
+      var res = this.execBlock(items, 0, items.length);
+      var out = res.out || '', err = res.err || '', code = res.code || 0;
+      if (!scriptOpts.inCurrentShell && this._exitTrap) {
+        var trapCmd = this._exitTrap;
+        this._exitTrap = null;
+        var tr = this.run(trapCmd, { noHistory: true });
+        out += tr.out || ''; err += tr.err || '';
+      }
+      return { out: out, err: err, code: code, clear: res.clear };
     } finally {
+      if (!scriptOpts.inCurrentShell) {
+        this._scriptArgs = prevArgs;
+        this._scriptName = prevName;
+        this._exitTrap = prevTrap;
+        this._opts = prevOpts;
+      }
+      this._depth--;
+    }
+  };
+
+  P.callFunc = function (name, args) {
+    var body = this.funcs[name];
+    if (!body) return null;
+    this._depth = (this._depth || 0) + 1;
+    if (this._depth > 12) { this._depth--; return { out: '', err: 'bash: function recursion depth exceeded\n', code: 1 }; }
+    var prevArgs = this._scriptArgs;
+    this._scriptArgs = args || [];
+    this._localFrames.push(Object.create(null));
+    try {
+      var res = this.execBlock(body, 0, body.length);
+      return { out: res.out || '', err: res.err || '', code: res.code || 0, clear: res.clear, exit: res.exit };
+    } finally {
+      var frame = this._localFrames.pop();
+      var self = this;
+      Object.keys(frame).forEach(function (k) {
+        if (frame[k].existed) self.vars[k] = frame[k].val;
+        else delete self.vars[k];
+      });
       this._scriptArgs = prevArgs;
-      this._scriptName = prevName;
       this._depth--;
     }
   };
@@ -526,65 +1286,123 @@
     return t && t.t === 'w' && t.parts && t.parts.length && !t.parts[0].qtype && /^[A-Za-z_][A-Za-z0-9_]*=/.test(t.parts[0].v);
   }
 
-  P.runPipeline = function (toks) {
+  P.runPipeline = function (toks, initStdin) {
     var segs = [[]];
     toks.forEach(function (t) { if (t.t === 'op' && t.v === '|') segs.push([]); else segs[segs.length - 1].push(t); });
-    var stdin = null, errAll = '', out = '', code = 0;
+    var stdin = initStdin != null ? initStdin : null, errAll = '', out = '', code = 0, pipeFailedCode = 0;
     for (var s = 0; s < segs.length; s++) {
-      var seg = segs[s], words = [], redir = null, errNull = false, mergeErr = false;
+      var seg = segs[s], words = [], redirOut = null, redirErr = null, errNull = false, mergeErrToOut = false, mergeOutToErr = false, redirIn = null, hereStr = null;
       if (seg.length && seg.every(isAssignTok)) {
+        var assignErr = '';
         for (var ai = 0; ai < seg.length; ai++) {
           var av = this.expandToken(seg[ai]), eq = av.indexOf('=');
-          this.vars[av.slice(0, eq)] = av.slice(eq + 1);
+          assignErr += this.setVar(av.slice(0, eq), av.slice(eq + 1));
         }
-        out = ''; code = 0; stdin = ''; continue;
+        out = ''; code = assignErr ? 1 : 0; errAll += assignErr; stdin = ''; continue;
       }
-      for (var i = 0; i < seg.length; i++) {
+      // Hỗ trợ tiền tố VAR=VAL cmd (vd: IFS= read -r line hoặc MON_HOC=Linux ./con.sh)
+      var prefixAssigns = [];
+      var startIdx = 0;
+      while (startIdx < seg.length && isAssignTok(seg[startIdx])) {
+        var pav = this.expandToken(seg[startIdx]), peq = pav.indexOf('=');
+        prefixAssigns.push([pav.slice(0, peq), pav.slice(peq + 1)]);
+        startIdx++;
+      }
+      var hasExplicitOutFirst = false;
+      for (var i = startIdx; i < seg.length; i++) {
         var t = seg[i];
         if (t.t === 'op') {
           if (t.v === '2>/dev/null') { errNull = true; continue; }
-          if (t.v === '2>&1') { mergeErr = true; continue; }
+          if (t.v === '2>&1') { mergeErrToOut = true; continue; }
+          if (t.v === '>&2') { mergeOutToErr = true; continue; }
           var nxt = seg[i + 1];
           if (!nxt || nxt.t !== 'w') return { out: '', err: "bash: syntax error near unexpected token `newline'\n", code: 2 };
           var rpath = this.expandToken(nxt);
-          redir = { mode: t.v, path: rpath }; i++;
+          if (t.v === '>' || t.v === '>>') { redirOut = { mode: t.v, path: rpath }; hasExplicitOutFirst = true; }
+          else if (t.v === '2>' || t.v === '2>>') { redirErr = { mode: t.v === '2>>' ? '>>' : '>', path: rpath }; }
+          else if (t.v === '&>' || t.v === '&>>') {
+            var md = t.v === '&>>' ? '>>' : '>';
+            redirOut = { mode: md, path: rpath };
+            mergeErrToOut = true;
+            hasExplicitOutFirst = true;
+          } else if (t.v === '<') { redirIn = rpath; }
+          else if (t.v === '<<<') { hereStr = rpath + '\n'; }
+          i++;
         } else {
-          var val = this.expandToken(t);
-          if (t.quoted) words.push(val);
-          else Array.prototype.push.apply(words, this.glob(val));
+          Array.prototype.push.apply(words, this.expandTokenMulti(t));
         }
       }
       if (!words.length) return { out: '', err: "bash: syntax error near unexpected token `|'\n", code: 2 };
-      var name = words[0], args = words.slice(1);
-      var fn = this.cmds[name];
-      var r;
-      if (fn) {
-        if (args.indexOf('--help') >= 0 && name !== 'echo' && name !== '[' && name !== 'test') r = this.cmds.man.call(this, [name]);
-        else r = fn.call(this, args, stdin) || { out: '' };
-      } else if (name.indexOf('/') >= 0) {
-        r = this.execScript(name, true, args);
-      } else {
-        r = { out: '', err: name + ': command not found\n', code: 127 };
+
+      var segStdin = stdin;
+      if (hereStr != null) segStdin = hereStr;
+      else if (redirIn != null) {
+        var rfIn = this.readUserFile(redirIn, 'bash');
+        if (rfIn.err) return { out: '', err: errAll + rfIn.err, code: 1 };
+        segStdin = rfIn.content;
       }
+
+      var savedPrefix = [];
+      for (var pi = 0; pi < prefixAssigns.length; pi++) {
+        var pk = prefixAssigns[pi][0];
+        savedPrefix.push([pk, Object.prototype.hasOwnProperty.call(this.vars, pk), this.vars[pk]]);
+        this.vars[pk] = prefixAssigns[pi][1];
+      }
+
+      var name = words[0], args = words.slice(1);
+      if (this._opts.xtrace) errAll += '+ ' + words.join(' ') + '\n';
+      var r;
+      try {
+        if (this.funcs[name]) {
+          r = this.callFunc(name, args);
+        } else if (this.cmds[name]) {
+          if (args.indexOf('--help') >= 0 && name !== 'echo' && name !== 'printf' && name !== '[' && name !== '[[' && name !== 'test') r = this.cmds.man.call(this, [name]);
+          else r = this.cmds[name].call(this, args, segStdin) || { out: '' };
+        } else if (name.indexOf('/') >= 0) {
+          r = this.execScript(name, true, args);
+        } else {
+          r = { out: '', err: name + ': command not found\n', code: 127 };
+        }
+      } finally {
+        for (var ri = 0; ri < savedPrefix.length; ri++) {
+          if (savedPrefix[ri][1]) this.vars[savedPrefix[ri][0]] = savedPrefix[ri][2];
+          else delete this.vars[savedPrefix[ri][0]];
+        }
+      }
+
       var segErr = r.err || '';
       out = r.out || '';
       code = r.code != null ? r.code : (segErr ? 1 : 0);
+      if (code !== 0) pipeFailedCode = code;
+
+      if (mergeOutToErr && out) { segErr += out; out = ''; }
       if (errNull) segErr = '';
-      else if (mergeErr && segErr) { out += segErr; segErr = ''; }
+      else if (mergeErrToOut && segErr) {
+        if (hasExplicitOutFirst || !redirOut) { out += segErr; segErr = ''; }
+      }
+      if (redirErr) {
+        if (redirErr.path !== '/dev/null') {
+          var we = this.writeFile(redirErr.path, segErr, redirErr.mode === '>>');
+          if (we) { errAll += we; code = 1; }
+        }
+        segErr = '';
+      }
       errAll += segErr;
       if (r.clear) return { out: '', err: errAll, clear: true, code: 0 };
       if (r.exit) return { out: out, err: errAll, code: code, exit: true };
-      if (redir) {
-        if (redir.path === '/dev/null') { out = ''; }
+      if (r.ret) return { out: out, err: errAll, code: code, ret: true };
+      if (redirOut) {
+        if (redirOut.path === '/dev/null') { out = ''; }
         else {
-          var w = this.writeFile(redir.path, out, redir.mode === '>>');
+          var w = this.writeFile(redirOut.path, out, redirOut.mode === '>>');
           if (w) { errAll += w; code = 1; }
           out = '';
         }
       }
       stdin = out;
     }
-    return { out: out, err: errAll, code: code };
+    var finalCode = (this._opts.pipefail && segs.length > 1 && pipeFailedCode !== 0) ? pipeFailedCode : code;
+    return { out: out, err: errAll, code: finalCode };
   };
 
   P.writeFile = function (path, content, append) {
@@ -592,11 +1410,15 @@
     if (!this.canTraverse(a)) return 'bash: ' + path + ': Permission denied\n';
     if (!pd || pd.type !== 'dir') return 'bash: ' + path + ': No such file or directory\n';
     var ex = pd.children[sp.name];
+    if (ex && ex.symlink) {
+      var res = this.resolveNode(a, true);
+      ex = res.node;
+    }
     if (ex && ex.type === 'dir') return 'bash: ' + path + ': Is a directory\n';
     if (ex && !this.canWrite(ex)) return 'bash: ' + path + ': Permission denied\n';
     if (!ex && !this.canWrite(pd)) return 'bash: ' + path + ': Permission denied\n';
     if (ex) ex.content = append ? ex.content + content : content;
-    else pd.children[sp.name] = file(content);
+    else pd.children[sp.name] = file(content, 0o666 & ~this.umaskVal);
     return '';
   };
 
@@ -613,7 +1435,15 @@
     return { f: flags, a: rest };
   }
 
-  function copyNode(n) { return deepClone(n); }
+  function copyNode(n) {
+    var c = deepClone(n);
+    function reInode(x) {
+      x._ino = allocInode();
+      if (x.type === 'dir' && x.children) Object.keys(x.children).forEach(function (k) { reInode(x.children[k]); });
+    }
+    reInode(c);
+    return c;
+  }
 
   function calcSize(node) {
     if (node.type === 'file') return Math.max(1, node.content.length);
@@ -629,34 +1459,505 @@
     return (kb / 1024).toFixed(1) + 'M';
   }
 
+  function evalTestTokens(self, tokens, extended) {
+    var pos = 0;
+    function peek() { return tokens[pos]; }
+    function next() { return tokens[pos++]; }
+    function parseOr() {
+      var v = parseAnd();
+      if (v === null) return null;
+      while (peek() === '||' || (!extended && peek() === '-o')) {
+        next();
+        var r = parseAnd();
+        if (r === null) return null;
+        v = v || r;
+      }
+      return v;
+    }
+    function parseAnd() {
+      var v = parseNot();
+      if (v === null) return null;
+      while (peek() === '&&' || (!extended && peek() === '-a')) {
+        next();
+        var r = parseNot();
+        if (r === null) return null;
+        v = v && r;
+      }
+      return v;
+    }
+    function parseNot() {
+      if (peek() === '!') {
+        next();
+        var s = parseNot();
+        return s === null ? null : !s;
+      }
+      if (peek() === '(') {
+        next();
+        var inner = parseOr();
+        if (peek() === ')') next();
+        return inner;
+      }
+      return parseAtom();
+    }
+    function parseAtom() {
+      if (pos >= tokens.length) return false;
+      var a = next();
+      if (a === '-z' || a === '-n' || a === '-e' || a === '-f' || a === '-d' || a === '-r' || a === '-w' || a === '-x' || a === '-s' || a === '-L') {
+        var v = pos < tokens.length ? next() : '';
+        if (a === '-z') return v.length === 0;
+        if (a === '-n') return v.length > 0;
+        var ab = self.abs(v);
+        var rawN = self.canTraverse(ab) ? self.get(ab) : null;
+        if (a === '-L') return !!(rawN && rawN.symlink);
+        var n = rawN;
+        if (n && n.symlink) n = self.resolveNode(ab, true).node;
+        if (!n) return false;
+        if (a === '-e') return true;
+        if (a === '-f') return n.type === 'file';
+        if (a === '-d') return n.type === 'dir';
+        if (a === '-r') return self.canRead(n);
+        if (a === '-w') return self.canWrite(n);
+        if (a === '-x') return self.canExec(n);
+        if (a === '-s') return n.type === 'file' && n.content.length > 0;
+      }
+      var op = peek();
+      if (op === '=' || op === '==' || op === '!=' || op === '=~' || op === '-eq' || op === '-ne' || op === '-gt' || op === '-ge' || op === '-lt' || op === '-le') {
+        next();
+        var r = pos < tokens.length ? next() : '';
+        if (op === '=' || op === '==') return extended ? globToRegex(r).test(a) : (a === r);
+        if (op === '!=') return extended ? !globToRegex(r).test(a) : (a !== r);
+        if (op === '=~') { try { return new RegExp(r).test(a); } catch (e) { return false; } }
+        var li = parseInt(a, 10), ri = parseInt(r, 10);
+        if (/^-?\d+$/.test(a) && /^-?\d+$/.test(r)) {
+          if (op === '-eq') return li === ri;
+          if (op === '-ne') return li !== ri;
+          if (op === '-gt') return li > ri;
+          if (op === '-ge') return li >= ri;
+          if (op === '-lt') return li < ri;
+          if (op === '-le') return li <= ri;
+        }
+        return false;
+      }
+      return a.length > 0;
+    }
+    if (!tokens.length) return false;
+    var res = parseOr();
+    return res;
+  }
+
+  function formatPrintf(fmt, vals) {
+    var vi = 0;
+    var unesc = fmt.replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\\\/g, '\\');
+    return unesc.replace(/%(-?)(\d*)([sd%])/g, function (m, left, width, spec) {
+      if (spec === '%') return '%';
+      var val = vi < vals.length ? vals[vi++] : '';
+      if (spec === 'd') val = String(parseInt(val, 10) || 0);
+      var w = width ? parseInt(width, 10) : 0;
+      if (w > val.length) {
+        var pad = Array(w - val.length + 1).join(' ');
+        return left ? val + pad : pad + val;
+      }
+      return val;
+    });
+  }
+
   P.cmds = {
     pwd: function () { return { out: this.cwd + '\n' }; },
     whoami: function () { return { out: (this.asRoot ? 'root' : this.user) + '\n' }; },
-    id: function () {
+    who: function () { return { out: this.user.padEnd(10) + 'pts/0        2026-11-02 09:50 (192.168.1.10)\n' }; },
+    hostname: function (a) {
+      if (a.indexOf('-I') >= 0) return { out: '192.168.1.50 \n' };
+      var hn = (this.readFile('/etc/hostname') || this.host).trim();
+      return { out: hn + '\n' };
+    },
+    id: function (a) {
+      if (a.length) {
+        var u = a[0];
+        if (u === 'root') return { out: 'uid=0(root) gid=0(root) groups=0(root)\n' };
+        if (u === this.user) return { out: 'uid=1000(' + this.user + ') gid=1000(' + this.user + ') groups=1000(' + this.user + '),10(wheel)\n' };
+        var pw = this.readFile('/etc/passwd') || '';
+        if (new RegExp('^' + u + ':', 'm').test(pw)) return { out: 'uid=1001(' + u + ') gid=1001(' + u + ') groups=1001(' + u + ')\n' };
+        return { err: "id: '" + u + "': no such user\n", code: 1 };
+      }
       if (this.asRoot) return { out: 'uid=0(root) gid=0(root) groups=0(root)\n' };
       return { out: 'uid=1000(' + this.user + ') gid=1000(' + this.user + ') groups=1000(' + this.user + '),10(wheel)\n' };
     },
     date: function (a) {
       if (a[0] && a[0][0] === '+') {
-        var s = a[0].slice(1).replace(/%Y/g, '2026').replace(/%m/g, '11').replace(/%d/g, '02').replace(/%H/g, '12').replace(/%M/g, '00').replace(/%S/g, '00');
+        var s = a[0].slice(1)
+          .replace(/%F/g, '2026-11-02')
+          .replace(/%T/g, '12:00:00')
+          .replace(/%Y/g, '2026').replace(/%m/g, '11').replace(/%d/g, '02')
+          .replace(/%H/g, '12').replace(/%M/g, '00').replace(/%S/g, '00');
         return { out: s + '\n' };
       }
       return { out: 'Mon Nov  2 12:00:00 +07 2026\n' };
     },
     uname: function (a) { return { out: a.indexOf('-a') >= 0 ? 'Linux linux-lab 6.1.0 #1 SMP x86_64 GNU/Linux\n' : 'Linux\n' }; },
     clear: function () { return { clear: true }; },
-    echo: function (a) { return { out: a.join(' ') + '\n' }; },
+    sleep: function () { return { out: '', code: 0 }; },
+    ':': function () { return { out: '', code: 0 }; },
+
+    echo: function (a) {
+      var noNl = false, interp = false, idx = 0;
+      while (idx < a.length && /^-[neE]+$/.test(a[idx])) {
+        if (a[idx].indexOf('n') >= 0) noNl = true;
+        if (a[idx].indexOf('e') >= 0) interp = true;
+        idx++;
+      }
+      var s = a.slice(idx).join(' ');
+      if (interp) s = s.replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\\\/g, '\\');
+      return { out: s + (noNl ? '' : '\n') };
+    },
+
+    printf: function (a) {
+      if (!a.length) return { err: 'printf: usage: printf format [arguments]\n', code: 2 };
+      return { out: formatPrintf(a[0], a.slice(1)) };
+    },
+
+    read: function (a, stdin) {
+      var rest = [], i = 0;
+      while (i < a.length) {
+        if (a[i] === '-p' || a[i] === '-t') { i += 2; continue; }
+        if (a[i][0] === '-') { i++; continue; }
+        rest.push(a[i]); i++;
+      }
+      var rawLine = null;
+      if (this._lineFeed) {
+        if (this._lineFeed.idx >= this._lineFeed.lines.length) return { out: '', code: 1 };
+        rawLine = this._lineFeed.lines[this._lineFeed.idx++];
+      } else if (stdin != null) {
+        var firstNl = stdin.indexOf('\n');
+        rawLine = firstNl >= 0 ? stdin.slice(0, firstNl) : stdin;
+      } else {
+        return { out: '', code: 1 };
+      }
+      if (!rest.length) { this.setVar('REPLY', rawLine); return { out: '', code: 0 }; }
+      if (rest.length === 1) {
+        this.setVar(rest[0], rawLine);
+      } else {
+        var parts = rawLine.trim().split(/\s+/);
+        for (var vi = 0; vi < rest.length; vi++) {
+          if (vi === rest.length - 1) this.setVar(rest[vi], parts.slice(vi).join(' '));
+          else this.setVar(rest[vi], parts[vi] || '');
+        }
+      }
+      return { out: '', code: 0 };
+    },
+
+    export: function (a) {
+      var err = '', self = this;
+      if (!a.length) {
+        var out = Object.keys(this.exported).sort().map(function (k) { return 'declare -x ' + k + '="' + self.getVar(k) + '"'; }).join('\n');
+        return { out: out ? out + '\n' : '' };
+      }
+      a.forEach(function (arg) {
+        var eq = arg.indexOf('=');
+        if (eq > 0) {
+          var k = arg.slice(0, eq), v = arg.slice(eq + 1);
+          err += self.setVar(k, v);
+          self.exported[k] = true;
+        } else {
+          self.exported[arg] = true;
+        }
+      });
+      return { err: err, code: err ? 1 : 0 };
+    },
+
+    unset: function (a) {
+      var err = '', self = this;
+      a.forEach(function (k) {
+        if (self.readonlyVars[k]) { err += 'bash: unset: ' + k + ': cannot unset: readonly variable\n'; return; }
+        delete self.vars[k];
+        delete self.arrays[k];
+        delete self.exported[k];
+      });
+      return { err: err, code: err ? 1 : 0 };
+    },
+
+    readonly: function (a) {
+      var err = '', self = this;
+      a.forEach(function (arg) {
+        var eq = arg.indexOf('=');
+        if (eq > 0) {
+          var k = arg.slice(0, eq);
+          err += self.setVar(k, arg.slice(eq + 1));
+          self.readonlyVars[k] = true;
+        } else {
+          self.readonlyVars[arg] = true;
+        }
+      });
+      return { err: err, code: err ? 1 : 0 };
+    },
+
+    local: function (a) {
+      var err = '', self = this;
+      a.forEach(function (arg) {
+        var eq = arg.indexOf('=');
+        if (eq > 0) err += self.setVar(arg.slice(0, eq), arg.slice(eq + 1), true);
+        else err += self.setVar(arg, '', true);
+      });
+      return { err: err, code: err ? 1 : 0 };
+    },
+
+    return: function (a) {
+      var code = a.length && /^\d+$/.test(a[0]) ? (parseInt(a[0], 10) & 255) : this.lastCode;
+      return { out: '', code: code, ret: true };
+    },
+
+    set: function (a) {
+      for (var i = 0; i < a.length; i++) {
+        var arg = a[i];
+        if (arg === '--') { this._scriptArgs = a.slice(i + 1); break; }
+        if (arg === '-o' && a[i + 1] === 'pipefail') { this._opts.pipefail = true; i++; continue; }
+        if (arg === '+o' && a[i + 1] === 'pipefail') { this._opts.pipefail = false; i++; continue; }
+        if (arg[0] === '-') {
+          if (arg.indexOf('e') >= 0) this._opts.errexit = true;
+          if (arg.indexOf('u') >= 0) this._opts.nounset = true;
+          if (arg.indexOf('x') >= 0) this._opts.xtrace = true;
+          if (arg.indexOf('o') >= 0 && a[i + 1] === 'pipefail') { this._opts.pipefail = true; i++; }
+        } else if (arg[0] === '+') {
+          if (arg.indexOf('e') >= 0) this._opts.errexit = false;
+          if (arg.indexOf('u') >= 0) this._opts.nounset = false;
+          if (arg.indexOf('x') >= 0) this._opts.xtrace = false;
+        }
+      }
+      return { out: '', code: 0 };
+    },
+
+    shopt: function (a) {
+      if (a[0] === '-s' && a[1] === 'nullglob') this._opts.nullglob = true;
+      else if (a[0] === '-u' && a[1] === 'nullglob') this._opts.nullglob = false;
+      return { out: '', code: 0 };
+    },
+
+    trap: function (a) {
+      if (a.length >= 2 && a.slice(1).indexOf('EXIT') >= 0) {
+        this._exitTrap = a[0];
+      }
+      return { out: '', code: 0 };
+    },
+
+    env: function () {
+      var linesOut = [
+        'USER=' + this.getVar('USER'),
+        'HOME=' + this.getVar('HOME'),
+        'SHELL=/bin/bash',
+        'PWD=' + this.cwd,
+        'HOSTNAME=' + this.getVar('HOSTNAME'),
+        'PATH=' + this.getVar('PATH')
+      ];
+      var self = this;
+      Object.keys(this.exported).sort().forEach(function (k) {
+        if (['USER', 'HOME', 'SHELL', 'PWD', 'HOSTNAME', 'PATH'].indexOf(k) < 0) {
+          linesOut.push(k + '=' + self.getVar(k));
+        }
+      });
+      return { out: linesOut.join('\n') + '\n' };
+    },
+
+    printenv: function (a) {
+      if (!a.length) return this.cmds.env.call(this);
+      if (!this.hasVar(a[0])) return { out: '', code: 1 };
+      return { out: this.getVar(a[0]) + '\n', code: 0 };
+    },
+
+    expr: function (a) {
+      if (!a.length) return { err: 'expr: missing operand\n', code: 2 };
+      var v = this.evalArith(a.join(' '));
+      return { out: v + '\n', code: v === '0' ? 1 : 0 };
+    },
+
+    let: function (a) {
+      if (!a.length) return { err: 'bash: let: expression expected\n', code: 1 };
+      var last = '0', self = this;
+      a.forEach(function (e) { last = self.evalArith(e); });
+      return { out: '', code: last === '0' ? 1 : 0 };
+    },
+
+    seq: function (a) {
+      var s = 1, e = 1, st = 1;
+      if (a.length === 1) e = parseInt(a[0], 10);
+      else if (a.length === 2) { s = parseInt(a[0], 10); e = parseInt(a[1], 10); }
+      else if (a.length >= 3) { s = parseInt(a[0], 10); st = parseInt(a[1], 10) || 1; e = parseInt(a[2], 10); }
+      var out = [];
+      for (var k = s; (st > 0 ? k <= e : k >= e) && out.length < 200; k += st) out.push(String(k));
+      return { out: out.length ? out.join('\n') + '\n' : '' };
+    },
+
     type: function (a) {
-      if (!a.length) return { err: 'usage: type name\n', code: 1 };
-      var builtins = ['cd', 'pwd', 'echo', 'type', 'help', 'true', 'false', 'test', '[', 'exit'];
+      var o = opts(a);
+      if (!o.a.length) return { err: 'usage: type name\n', code: 1 };
+      var builtins = ['cd', 'pwd', 'echo', 'printf', 'read', 'export', 'unset', 'readonly', 'local', 'return', 'set', 'shopt', 'trap', 'source', '.', 'type', 'command', 'builtin', 'help', 'true', 'false', 'test', '[', '[[', 'exit', 'umask', 'let', 'history'];
       var out = '', err = '', self = this;
-      a.forEach(function (n) {
-        if (builtins.indexOf(n) >= 0) out += n + ' is a shell builtin\n';
+      o.a.forEach(function (n) {
+        if (self.funcs[n]) out += n + ' is a function\n';
+        else if (builtins.indexOf(n) >= 0) out += n + ' is a shell builtin\n';
         else if (self.cmds[n]) out += n + ' is /usr/bin/' + n + '\n';
         else err += 'bash: type: ' + n + ': not found\n';
       });
       return { out: out, err: err, code: err ? 1 : 0 };
     },
+
+    which: function (a) {
+      if (!a.length) return { err: 'which: missing operand\n', code: 1 };
+      var out = '', err = '', self = this;
+      a.forEach(function (n) {
+        if (self.cmds[n]) out += '/usr/bin/' + n + '\n';
+        else err += 'which: no ' + n + ' in (/usr/local/bin:/usr/bin:/bin)\n';
+      });
+      return { out: out, err: err, code: err ? 1 : 0 };
+    },
+
+    command: function (a, stdin) {
+      if (a[0] === '-v' && a[1]) {
+        if (this.cmds[a[1]]) return { out: '/usr/bin/' + a[1] + '\n', code: 0 };
+        return { out: '', code: 1 };
+      }
+      if (a.length && this.cmds[a[0]]) return this.cmds[a[0]].call(this, a.slice(1), stdin);
+      return { err: 'bash: command: ' + (a[0] || '') + ': not found\n', code: 127 };
+    },
+
+    builtin: function (a, stdin) {
+      if (a.length && this.cmds[a[0]]) return this.cmds[a[0]].call(this, a.slice(1), stdin);
+      return { err: 'bash: builtin: ' + (a[0] || '') + ': not a shell builtin\n', code: 1 };
+    },
+
+    source: function (a) {
+      if (!a.length) return { err: 'bash: source: filename argument required\n', code: 2 };
+      return this.execScript(a[0], false, a.slice(1), { inCurrentShell: true });
+    },
+    '.': function (a) { return this.cmds.source.call(this, a); },
+
+    dirname: function (a) {
+      if (!a.length) return { err: 'dirname: missing operand\n', code: 1 };
+      var p = a[0].replace(/\/+$/, '') || '/';
+      var i = p.lastIndexOf('/');
+      if (i < 0) return { out: '.\n' };
+      return { out: (i === 0 ? '/' : p.slice(0, i)) + '\n' };
+    },
+
+    basename: function (a) {
+      if (!a.length) return { err: 'basename: missing operand\n', code: 1 };
+      var p = a[0].replace(/\/+$/, '') || '/';
+      var i = p.lastIndexOf('/');
+      var base = i >= 0 ? p.slice(i + 1) : p;
+      if (a[1] && base.slice(-a[1].length) === a[1]) base = base.slice(0, -a[1].length);
+      return { out: (base || '/') + '\n' };
+    },
+
+    readlink: function (a) {
+      var o = opts(a);
+      if (!o.a.length) return { err: 'readlink: missing operand\n', code: 1 };
+      var ab = this.abs(o.a[0]);
+      if (o.f.f) {
+        var res = this.resolveNode(ab, true);
+        return { out: res.abs + '\n', code: 0 };
+      }
+      var n = this.get(ab);
+      if (!n || !n.symlink) return { out: '', code: 1 };
+      return { out: n.symlink + '\n', code: 0 };
+    },
+
+    mktemp: function () {
+      var name = '/tmp/tmp.' + String(this._tmpSeq++);
+      var w = this.writeFile(name, '', false);
+      if (w) return { err: w, code: 1 };
+      var n = this.get(name);
+      if (n) n.mode = 0o600;
+      return { out: name + '\n', code: 0 };
+    },
+
+    tee: function (args, stdin) {
+      var o = opts(args), text = stdin == null ? '' : stdin, err = '', self = this;
+      o.a.forEach(function (p) {
+        var w = self.writeFile(p, text, !!o.f.a);
+        if (w) err += w;
+      });
+      return { out: text, err: err, code: err ? 1 : 0 };
+    },
+
+    cut: function (args, stdin) {
+      var delim = '\t', fieldSpec = null, files = [], i = 0;
+      while (i < args.length) {
+        if (args[i] === '-d' && args[i + 1] != null) { delim = args[i + 1]; i += 2; }
+        else if (args[i].indexOf('-d') === 0 && args[i].length > 2) { delim = args[i].slice(2); i++; }
+        else if (args[i] === '-f' && args[i + 1] != null) { fieldSpec = args[i + 1]; i += 2; }
+        else if (args[i].indexOf('-f') === 0 && args[i].length > 2) { fieldSpec = args[i].slice(2); i++; }
+        else { files.push(args[i]); i++; }
+      }
+      if (!fieldSpec) return { err: 'cut: you must specify a list of fields (-f)\n', code: 1 };
+      var text = stdin;
+      if (files.length) {
+        var rf = this.readUserFile(files[0], 'cut');
+        if (rf.err) return { err: rf.err, code: 1 };
+        text = rf.content;
+      }
+      var cols = fieldSpec.split(',').map(function (x) { return parseInt(x, 10) - 1; });
+      var res = lines(text || '').map(function (ln) {
+        var parts = ln.split(delim);
+        return cols.map(function (ci) { return parts[ci] != null ? parts[ci] : ''; }).join(delim);
+      });
+      return { out: res.length ? res.join('\n') + '\n' : '' };
+    },
+
+    tr: function (args, stdin) {
+      var o = opts(args), text = stdin == null ? '' : stdin;
+      if (o.f.d && o.a[0]) {
+        var delRe = new RegExp('[' + o.a[0].replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&') + ']', 'g');
+        return { out: text.replace(delRe, '') };
+      }
+      if (o.a.length < 2) return { err: 'tr: missing operand\n', code: 1 };
+      var s1 = o.a[0], s2 = o.a[1];
+      if (s1 === 'a-z' && s2 === 'A-Z') return { out: text.toUpperCase() };
+      if (s1 === 'A-Z' && s2 === 'a-z') return { out: text.toLowerCase() };
+      var out = '';
+      for (var i = 0; i < text.length; i++) {
+        var idx = s1.indexOf(text[i]);
+        out += idx >= 0 ? s2[Math.min(idx, s2.length - 1)] : text[i];
+      }
+      return { out: out };
+    },
+
+    awk: function (args, stdin) {
+      var fs = null, prog = '', files = [], i = 0;
+      while (i < args.length) {
+        if (args[i] === '-F' && args[i + 1] != null) { fs = args[i + 1]; i += 2; }
+        else if (args[i].indexOf('-F') === 0 && args[i].length > 2) { fs = args[i].slice(2); i++; }
+        else if (!prog) { prog = args[i]; i++; }
+        else { files.push(args[i]); i++; }
+      }
+      var text = stdin;
+      if (files.length) {
+        var rf = this.readUserFile(files[0], 'awk');
+        if (rf.err) return { err: rf.err, code: 1 };
+        text = rf.content;
+      }
+      var ls = lines(text || ''), out = [];
+      var nrM = /NR\s*==\s*(\d+)/.exec(prog);
+      var nrTarget = nrM ? parseInt(nrM[1], 10) : null;
+      var gsubM = /gsub\s*\(\s*\/([^/]+)\/\s*,\s*"([^"]*)"\s*,\s*\$(\d+)\s*\)/.exec(prog);
+      var prM = /print\s+([^}]+)/.exec(prog);
+      var prExpr = prM ? prM[1].trim() : '$0';
+      ls.forEach(function (ln, idx) {
+        if (nrTarget != null && idx + 1 !== nrTarget) return;
+        var fields = fs ? ln.split(fs) : ln.trim().split(/\s+/);
+        if (gsubM) {
+          var gi = parseInt(gsubM[3], 10) - 1;
+          if (fields[gi] != null) fields[gi] = fields[gi].replace(new RegExp(gsubM[1], 'g'), gsubM[2]);
+        }
+        var piece = prExpr.split(',').map(function (p) {
+          p = p.trim();
+          if (p === '$0') return ln;
+          var fm = /^\$(\d+)$/.exec(p);
+          if (fm) return fields[parseInt(fm[1], 10) - 1] || '';
+          return p.replace(/^"|"$/g, '');
+        }).join(' ');
+        out.push(piece);
+      });
+      return { out: out.length ? out.join('\n') + '\n' : '' };
+    },
+
     true: function () { return { out: '', code: 0 }; },
     false: function () { return { out: '', code: 1 }; },
     exit: function (a) {
@@ -664,51 +1965,19 @@
       return { out: '', code: code, exit: true };
     },
     test: function (a) {
-      var self = this;
-      function evalExpr(expr) {
-        if (!expr.length) return false;
-        if (expr[0] === '!') { var sub = evalExpr(expr.slice(1)); return sub === null ? null : !sub; }
-        if (expr.length === 1) return expr[0].length > 0;
-        if (expr.length === 2) {
-          var op = expr[0], v = expr[1];
-          if (op === '-z') return v.length === 0;
-          if (op === '-n') return v.length > 0;
-          var ab = self.abs(v);
-          var n = self.canTraverse(ab) ? self.get(ab) : null;
-          if (!n) return false;
-          if (op === '-e') return true;
-          if (op === '-f') return n.type === 'file';
-          if (op === '-d') return n.type === 'dir';
-          if (op === '-r') return self.canRead(n);
-          if (op === '-w') return self.canWrite(n);
-          if (op === '-x') return self.canExec(n);
-          if (op === '-s') return n.type === 'file' && n.content.length > 0;
-          return null;
-        }
-        if (expr.length === 3) {
-          var l = expr[0], bop = expr[1], r = expr[2];
-          if (bop === '=' || bop === '==') return l === r;
-          if (bop === '!=') return l !== r;
-          var li = parseInt(l, 10), ri = parseInt(r, 10);
-          if (/^-?\d+$/.test(l) && /^-?\d+$/.test(r)) {
-            if (bop === '-eq') return li === ri;
-            if (bop === '-ne') return li !== ri;
-            if (bop === '-gt') return li > ri;
-            if (bop === '-ge') return li >= ri;
-            if (bop === '-lt') return li < ri;
-            if (bop === '-le') return li <= ri;
-          }
-          return null;
-        }
-        return null;
-      }
-      var res = evalExpr(a);
+      var res = evalTestTokens(this, a, false);
       if (res === null) return { err: 'bash: test: invalid expression\n', code: 2 };
       return { out: '', code: res ? 0 : 1 };
     },
     '[': function (a) {
       if (!a.length || a[a.length - 1] !== ']') return { err: "bash: [: missing `]'\n", code: 2 };
       return this.cmds.test.call(this, a.slice(0, -1));
+    },
+    '[[': function (a) {
+      if (!a.length || a[a.length - 1] !== ']]') return { err: "bash: [[: missing `]]'\n", code: 2 };
+      var res = evalTestTokens(this, a.slice(0, -1), true);
+      if (res === null) return { err: 'bash: [[: syntax error in conditional expression\n', code: 2 };
+      return { out: '', code: res ? 0 : 1 };
     },
 
     sudo: function (args, stdin) {
@@ -724,30 +1993,32 @@
     cd: function (a) {
       var target = a[0] || '~';
       if (target === '-') target = this.prev || '~';
-      var ab = this.abs(target), n = this.get(ab);
+      var ab = this.abs(target), res = this.resolveNode(ab, true), n = res.node;
       if (!this.canTraverse(ab)) return { err: 'bash: cd: ' + target + ': Permission denied\n', code: 1 };
       if (!n) return { err: 'bash: cd: ' + target + ': No such file or directory\n', code: 1 };
       if (n.type !== 'dir') return { err: 'bash: cd: ' + target + ': Not a directory\n', code: 1 };
       if (!this.canExec(n)) return { err: 'bash: cd: ' + target + ': Permission denied\n', code: 1 };
-      this.prev = this.cwd; this.cwd = ab; return {};
+      this.prev = this.cwd; this.cwd = res.abs; return {};
     },
 
     ls: function (args) {
       var o = opts(args), paths = o.a.length ? o.a : ['.'], out = '', err = '', fileItems = [], dirPaths = [], self = this;
       function fmt(name, n) {
-        if (!o.f.l) return name;
+        var inoPre = o.f.i ? (String(ensureInode(n)) + ' ') : '';
+        if (!o.f.l) return inoPre + name;
         var size = n.type === 'file' ? (n.symlink ? n.symlink.length : n.content.length) : 4096;
         var szStr = o.f.h ? humanSize(size) : String(size);
         var ow = n.owner || self.user;
         var gr = n.group || self.user;
-        return modeStr(n) + ' 1 ' + ow + ' ' + gr + ' ' + szStr.padStart(5) + ' ' + NOW + ' ' + name + (n.symlink ? ' -> ' + n.symlink : '');
+        var lc = n.type === 'file' && !n.symlink ? countLinks(self.root, ensureInode(n)) : 1;
+        return inoPre + modeStr(n) + ' ' + lc + ' ' + ow + ' ' + gr + ' ' + szStr.padStart(5) + ' ' + NOW + ' ' + name + (n.symlink ? ' -> ' + n.symlink : '');
       }
       paths.forEach(function (p) {
         var ab = self.abs(p);
         if (!self.canTraverse(ab)) { err += "ls: cannot access '" + p + "': Permission denied\n"; return; }
         var n = self.get(ab);
         if (!n) { err += "ls: cannot access '" + p + "': No such file or directory\n"; return; }
-        if (n.type === 'file' || o.f.d) { fileItems.push(fmt(p, n)); return; }
+        if (n.type === 'file' || n.symlink || o.f.d) { fileItems.push(fmt(p, n)); return; }
         dirPaths.push({ p: p, n: n });
       });
       if (fileItems.length) {
@@ -782,7 +2053,7 @@
             if (cur.type !== 'dir') { err += "mkdir: cannot create directory '" + p + "': Not a directory\n"; return; }
             if (!cur.children[seg]) {
               if (!self.canWrite(cur) || !self.canExec(cur)) { err += "mkdir: cannot create directory '" + p + "': Permission denied\n"; return; }
-              cur.children[seg] = dir();
+              cur.children[seg] = dir({}, 0o777 & ~self.umaskVal);
             }
             cur = cur.children[seg];
           }
@@ -791,7 +2062,7 @@
         }
         if (pd.type !== 'dir') { err += "mkdir: cannot create directory '" + p + "': Not a directory\n"; return; }
         if (!self.canWrite(pd) || !self.canExec(pd)) { err += "mkdir: cannot create directory '" + p + "': Permission denied\n"; return; }
-        pd.children[sp.name] = dir();
+        pd.children[sp.name] = dir({}, 0o777 & ~self.umaskVal);
       });
       return { err: err };
     },
@@ -813,25 +2084,32 @@
     },
 
     touch: function (args) {
-      var err = '', self = this;
-      if (!args.length) return { err: 'touch: missing file operand\n' };
-      args.forEach(function (p) {
+      var o = opts(args), err = '', self = this;
+      if (!o.a.length) return { err: 'touch: missing file operand\n' };
+      o.a.forEach(function (p) {
         var ab = self.abs(p), sp = self.split(ab), pd = self.get(sp.dir);
         if (!self.canTraverse(ab)) { err += "touch: cannot touch '" + p + "': Permission denied\n"; return; }
         if (!pd || pd.type !== 'dir') { err += "touch: cannot touch '" + p + "': No such file or directory\n"; return; }
         if (!self.canWrite(pd) || !self.canExec(pd)) { err += "touch: cannot touch '" + p + "': Permission denied\n"; return; }
-        if (!pd.children[sp.name]) pd.children[sp.name] = file('');
+        if (!pd.children[sp.name]) pd.children[sp.name] = file('', 0o666 & ~self.umaskVal);
       });
       return { err: err };
     },
 
     cat: function (args, stdin) {
-      if (!args.length) return { out: stdin == null ? '' : stdin };
+      var o = opts(args);
+      if (!o.a.length) return { out: stdin == null ? '' : stdin };
       var out = '', err = '', self = this;
-      args.forEach(function (p) {
+      o.a.forEach(function (p) {
         var rf = self.readUserFile(p, 'cat');
         if (rf.err) err += rf.err;
-        else out += rf.content;
+        else {
+          if (o.f.n) {
+            out += lines(rf.content).map(function (ln, idx) { return String(idx + 1).padStart(6) + '\t' + ln; }).join('\n') + '\n';
+          } else {
+            out += rf.content;
+          }
+        }
       });
       return { out: out, err: err };
     },
@@ -848,7 +2126,7 @@
         if (!self.canTraverse(sAbs)) { err += "cp: cannot stat '" + s + "': Permission denied\n"; return; }
         var sn = self.get(sAbs);
         if (!sn) { err += "cp: cannot stat '" + s + "': No such file or directory\n"; return; }
-        if (sn.type === 'dir' && !(o.f.r || o.f.R)) { err += "cp: -r not specified; omitting directory '" + s + "'\n"; return; }
+        if (sn.type === 'dir' && !(o.f.r || o.f.R || o.f.a)) { err += "cp: -r not specified; omitting directory '" + s + "'\n"; return; }
         if (!self.canRead(sn)) { err += "cp: cannot open '" + s + "' for reading: Permission denied\n"; return; }
         var target;
         if (dn && dn.type === 'dir') {
@@ -924,10 +2202,10 @@
       if (rest.length < 2) return { err: 'chmod: missing operand\n' };
       var spec = rest[0], err = '', self = this;
       function applyMode(n) {
-        if (/^[0-7]{3,4}$/.test(spec)) { n.mode = parseInt(spec, 8) & 0o777; return true; }
+        if (/^[0-7]{3,4}$/.test(spec)) { n.mode = parseInt(spec, 8) & 0o7777; return true; }
         var ok = true;
         spec.split(',').forEach(function (part) {
-          var m = /^([ugoa]*)([+\-=])([rwx]+)$/.exec(part);
+          var m = /^([ugoa]*)([+\-=])([rwxst]+)$/.exec(part);
           if (!m) { ok = false; return; }
           var who = m[1] || 'a', bits = 0;
           if (m[3].indexOf('r') >= 0) bits |= 4;
@@ -938,6 +2216,11 @@
           if (who.indexOf('u') >= 0) mask |= bits << 6;
           if (who.indexOf('g') >= 0) mask |= bits << 3;
           if (who.indexOf('o') >= 0) mask |= bits;
+          if (m[3].indexOf('t') >= 0) mask |= 0o1000;
+          if (m[3].indexOf('s') >= 0) {
+            if (who.indexOf('u') >= 0) mask |= 0o4000;
+            if (who.indexOf('g') >= 0) mask |= 0o2000;
+          }
           if (m[2] === '+') n.mode |= mask;
           else if (m[2] === '-') n.mode &= ~mask;
           else {
@@ -968,26 +2251,31 @@
     },
 
     find: function (args) {
-      var paths = [], namePat = null, typeFilter = null, i = 0;
+      var paths = [], namePat = null, typeFilter = null, maxDepth = Infinity, i = 0;
       while (i < args.length) {
         var a = args[i];
         if (a === '-name' && args[i + 1] != null) { namePat = args[i + 1]; i += 2; }
         else if (a === '-type' && args[i + 1] != null) { typeFilter = args[i + 1]; i += 2; }
+        else if (a === '-maxdepth' && args[i + 1] != null) { maxDepth = parseInt(args[i + 1], 10); i += 2; }
         else if (a[0] === '-') { i++; }
         else { paths.push(a); i++; }
       }
       if (!paths.length) paths = ['.'];
-      var re = namePat ? new RegExp('^' + namePat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$') : null;
+      var re = namePat ? globToRegex(namePat) : null;
       var out = [], err = '', self = this;
-      function walk(node, displayPath, baseName) {
-        var matchType = !typeFilter || (typeFilter === 'f' && node.type === 'file') || (typeFilter === 'd' && node.type === 'dir');
+      function walk(node, displayPath, baseName, depth) {
+        var isLink = !!node.symlink;
+        var matchType = !typeFilter ||
+          (typeFilter === 'f' && node.type === 'file' && !isLink) ||
+          (typeFilter === 'd' && node.type === 'dir') ||
+          (typeFilter === 'l' && isLink);
         var matchName = !re || re.test(baseName);
         if (matchType && matchName) out.push(displayPath);
-        if (node.type === 'dir') {
+        if (node.type === 'dir' && depth < maxDepth) {
           if (!self.canRead(node) || !self.canExec(node)) { err += "find: '" + displayPath + "': Permission denied\n"; return; }
           Object.keys(node.children).sort().forEach(function (k) {
             var childDisp = displayPath === '/' ? '/' + k : displayPath + '/' + k;
-            walk(node.children[k], childDisp, k);
+            walk(node.children[k], childDisp, k, depth + 1);
           });
         }
       }
@@ -998,23 +2286,33 @@
         var n = self.get(ab);
         if (!n) { err += "find: '" + p + "': No such file or directory\n"; return; }
         var sp = self.split(ab);
-        walk(n, clean, sp.name || '/');
+        walk(n, clean, sp.name || '/', 0);
       });
       return { out: out.length ? out.join('\n') + '\n' : '', err: err };
     },
 
     tar: function (args) {
-      var o = opts(args), a = o.a, self = this;
-      if (!a.length) return { err: 'tar: You must specify one of the -Acdtrux options\n' };
-      var archPath = a[0], srcs = a.slice(1);
-      if (o.f.c) {
+      var flags = {}, rest = [], changeDir = null, i = 0;
+      while (i < args.length) {
+        var a = args[i];
+        if (a === '-C' && args[i + 1]) { changeDir = args[i + 1]; i += 2; continue; }
+        if (a[0] === '-' && a.length > 1) {
+          a.slice(1).split('').forEach(function (c) { flags[c] = true; });
+          i++; continue;
+        }
+        rest.push(a); i++;
+      }
+      if (!rest.length) return { err: 'tar: You must specify one of the -Acdtrux options\n' };
+      var archPath = rest[0], srcs = rest.slice(1), self = this;
+      if (flags.c) {
         if (!srcs.length) return { err: 'tar: Cowardly refusing to create an empty archive\n' };
         var entries = [], err = '', out = '';
+        var baseCwd = changeDir ? this.abs(changeDir) : this.cwd;
         function collect(node, rel) {
           if (!self.canRead(node) || (node.type === 'dir' && !self.canExec(node))) {
             err += 'tar: ' + rel + ': Cannot open: Permission denied\n'; return;
           }
-          if (o.f.v) out += rel + (node.type === 'dir' ? '/' : '') + '\n';
+          if (flags.v) out += rel + (node.type === 'dir' ? '/' : '') + '\n';
           if (node.type === 'file') entries.push({ path: rel, type: 'file', mode: node.mode, content: node.content });
           else {
             entries.push({ path: rel, type: 'dir', mode: node.mode });
@@ -1023,7 +2321,7 @@
         }
         srcs.forEach(function (s) {
           var clean = s === '/' ? '/' : s.replace(/\/+$/, '');
-          var ab = self.abs(clean);
+          var ab = clean[0] === '/' ? self.abs(clean) : self.abs(baseCwd + '/' + clean);
           if (!self.canTraverse(ab)) { err += 'tar: ' + s + ': Cannot open: Permission denied\n'; return; }
           var n = self.get(ab);
           if (!n) { err += 'tar: ' + s + ': Cannot stat: No such file or directory\n'; return; }
@@ -1039,28 +2337,36 @@
       var data;
       try { data = JSON.parse(raw.content); } catch (e) { data = null; }
       if (!data || !data._tar) return { err: 'tar: This does not look like a tar archive\n' };
-      if (o.f.t) {
+      if (flags.t) {
         return { out: data.entries.map(function (e) { return e.path + (e.type === 'dir' ? '/' : ''); }).join('\n') + '\n' };
       }
-      if (o.f.x) {
-        var xout = '', xerr = '';
-        data.entries.forEach(function (e) {
-          if (e.type === 'dir') {
-            var mr = self.cmds.mkdir.call(self, ['-p', e.path]);
-            if (mr && mr.err) { xerr += mr.err; return; }
-            var dn = self.get(self.abs(e.path));
-            if (dn && e.mode != null) dn.mode = e.mode;
-          } else {
-            var sp = self.split(self.abs(e.path));
-            var pm = self.cmds.mkdir.call(self, ['-p', sp.dir]);
-            if (pm && pm.err) { xerr += pm.err; return; }
-            var we = self.writeFile(e.path, e.content || '', false);
-            if (we) { xerr += we; return; }
-            var fn = self.get(self.abs(e.path));
-            if (fn && e.mode != null) fn.mode = e.mode;
-          }
-          if (o.f.v) xout += e.path + '\n';
-        });
+      if (flags.x) {
+        var xout = '', xerr = '', prevCwd = this.cwd;
+        if (changeDir) {
+          var cdR = this.cmds.cd.call(this, [changeDir]);
+          if (cdR.err) return { err: cdR.err, code: 1 };
+        }
+        try {
+          data.entries.forEach(function (e) {
+            if (e.type === 'dir') {
+              var mr = self.cmds.mkdir.call(self, ['-p', e.path]);
+              if (mr && mr.err) { xerr += mr.err; return; }
+              var dn = self.get(self.abs(e.path));
+              if (dn && e.mode != null) dn.mode = e.mode;
+            } else {
+              var sp = self.split(self.abs(e.path));
+              var pm = self.cmds.mkdir.call(self, ['-p', sp.dir]);
+              if (pm && pm.err) { xerr += pm.err; return; }
+              var we = self.writeFile(e.path, e.content || '', false);
+              if (we) { xerr += we; return; }
+              var fn = self.get(self.abs(e.path));
+              if (fn && e.mode != null) fn.mode = e.mode;
+            }
+            if (flags.v) xout += e.path + '\n';
+          });
+        } finally {
+          this.cwd = prevCwd;
+        }
         return { out: xout, err: xerr };
       }
       return { err: 'tar: Hãy dùng -czf (nén), -tzf (xem danh sách) hoặc -xzf (giải nén)\n' };
@@ -1070,6 +2376,9 @@
       var o = opts(args);
       if (o.f.i) {
         return { out: 'Filesystem      Inodes  IUsed   IFree IUse% Mounted on\n/dev/sda1       524288  42150  482138    9% /\ntmpfs           128000     18  127982    1% /tmp\n' };
+      }
+      if (o.f.T && o.f.h) {
+        return { out: 'Filesystem     Type   Size  Used Avail Use% Mounted on\n/dev/sda1      xfs     20G  6.4G   14G  32% /\ntmpfs          tmpfs  500M  1.2M  499M   1% /tmp\n' };
       }
       if (o.f.h) {
         return { out: 'Filesystem      Size  Used Avail Use% Mounted on\n/dev/sda1        20G  6.4G   14G  32% /\ntmpfs           500M  1.2M  499M   1% /tmp\n' };
@@ -1227,7 +2536,13 @@
       return { out: rows.join('\n') + '\n' };
     },
 
-    hostnamectl: function () {
+    hostnamectl: function (args) {
+      if (args[0] === 'set-hostname' && args[1]) {
+        if (!this.asRoot) return { err: 'Permission denied: hãy dùng sudo hostnamectl set-hostname <tên>\n', code: 1 };
+        this.host = args[1];
+        this.writeFile('/etc/hostname', args[1] + '\n', false);
+        return { out: '', code: 0 };
+      }
       var hn = (this.readFile('/etc/hostname') || this.host).trim();
       return { out: ' Static hostname: ' + hn + '\n       Icon name: computer-vm\n  Virtualization: browser-sandbox\nOperating System: Rocky Linux 9 (Mô phỏng)\n          Kernel: Linux 6.1.0\n    Architecture: x86-64\n' };
     },
@@ -1235,11 +2550,16 @@
     ping: function (args) {
       var count = 2, rest = [], i;
       for (i = 0; i < args.length; i++) {
-        if (args[i] === '-c' && args[i + 1]) { count = Math.max(1, Math.min(10, parseInt(args[i + 1], 10) || 2)); i++; }
-        else if (args[i][0] !== '-') rest.push(args[i]);
+        if ((args[i] === '-c' || args[i] === '-W') && args[i + 1]) {
+          if (args[i] === '-c') count = Math.max(1, Math.min(10, parseInt(args[i + 1], 10) || 2));
+          i++;
+        } else if (args[i][0] !== '-') rest.push(args[i]);
       }
       var host = rest[rest.length - 1];
       if (!host) return { err: 'ping: usage error: Destination address required\n', code: 1 };
+      if (host === '192.0.2.1') {
+        return { out: 'PING 192.0.2.1 (192.0.2.1) 56(84) bytes of data.\n--- 192.0.2.1 ping statistics ---\n' + count + ' packets transmitted, 0 received, 100% packet loss\n', code: 1 };
+      }
       var ip = /^\d+\.\d+\.\d+\.\d+$/.test(host) ? host : (host === 'localhost' ? '127.0.0.1' : (host === 'google.com' ? '142.250.190.46' : '8.8.8.8'));
       var linesOut = ['PING ' + host + ' (' + ip + ') 56(84) bytes of data.'];
       for (i = 1; i <= count; i++) {
@@ -1247,7 +2567,7 @@
       }
       linesOut.push('--- ' + host + ' ping statistics ---');
       linesOut.push(count + ' packets transmitted, ' + count + ' received, 0% packet loss');
-      return { out: linesOut.join('\n') + '\n' };
+      return { out: linesOut.join('\n') + '\n', code: 0 };
     },
 
     history: function () {
@@ -1292,8 +2612,8 @@
           scan(rf.content, files.length > 1 ? f + ':' : '');
         });
       }
-      var out = res.length ? res.join('\n') + '\n' : '';
-      if (o.f.c) out = res.length + '\n';
+      var out = o.f.q ? '' : (res.length ? res.join('\n') + '\n' : '');
+      if (o.f.c && !o.f.q) out = res.length + '\n';
       return { out: out, err: err, code: res.length ? 0 : (err ? 2 : 1) };
     },
 
@@ -1304,13 +2624,17 @@
         if (rf.err) return { err: rf.err.replace(/: No such file/, ': cannot read: ' + o.a[0] + ': No such file'), code: 1 };
         text = rf.content;
       }
-      var l = lines(text || '').sort(); if (o.f.r) l.reverse();
+      var l = lines(text || '');
+      if (o.f.n) l.sort(function (a, b) { return (parseFloat(a) || 0) - (parseFloat(b) || 0); });
+      else l.sort();
+      if (o.f.r) l.reverse();
       return { out: l.length ? l.join('\n') + '\n' : '' };
     },
 
     bash: function (args) {
-      if (!args.length) return { err: 'usage: bash script.sh\n', code: 1 };
-      return this.execScript(args[0], false, args.slice(1));
+      var o = opts(args);
+      if (!o.a.length) return { err: 'usage: bash [-x|-n] script.sh [args...]\n', code: 1 };
+      return this.execScript(o.a[0], false, o.a.slice(1), { xtrace: !!o.f.x, checkOnly: !!o.f.n });
     },
     sh: function (args) { return this.cmds.bash.call(this, args); },
 
@@ -1333,16 +2657,20 @@
       if (!this.canTraverse(linkAbs) || !pd || !this.canWrite(pd)) {
         return { err: "ln: failed to create link '" + linkPath + "': Permission denied\n", code: 1 };
       }
-      if (pd.children[sp.name]) return { err: "ln: failed to create link '" + linkPath + "': File exists\n", code: 1 };
+      if (pd.children[sp.name] && !o.f.f) return { err: "ln: failed to create link '" + linkPath + "': File exists\n", code: 1 };
       if (o.f.s) {
         var sym = file('', 0o777);
         sym.symlink = target;
         pd.children[sp.name] = sym;
         return { out: '' };
       }
-      var rf = this.readUserFile(target, 'ln');
-      if (rf.err) return { err: rf.err, code: 1 };
-      pd.children[sp.name] = file(rf.content);
+      var targetAbs = this.abs(target);
+      var tn = this.get(targetAbs);
+      if (!tn) return { err: "ln: failed to access '" + target + "': No such file or directory\n", code: 1 };
+      if (tn.type === 'dir') return { err: "ln: '" + target + "': hard link not allowed for directory\n", code: 1 };
+      ensureInode(tn);
+      // Hard link trỏ trực tiếp vào cùng đối tượng node (cùng inode!)
+      pd.children[sp.name] = tn;
       return { out: '' };
     },
 
@@ -1356,6 +2684,7 @@
         if (n.symlink) out.push(p + ': symbolic link to ' + n.symlink);
         else if (n.type === 'dir') out.push(p + ': directory');
         else if (n.content.indexOf('#!c-bin:') === 0) out.push(p + ': ELF 64-bit LSB pie executable, x86-64, dynamically linked, with debug_info');
+        else if (n.content.indexOf('#!/bin/bash') === 0) out.push(p + ': Bourne-Again shell script, ASCII text executable');
         else if (/\.c$/i.test(p)) out.push(p + ': C source, ASCII text');
         else out.push(p + ': ASCII text');
       });
@@ -1410,7 +2739,7 @@
     },
 
     nmcli: function (args) {
-      var sub = args[0] || 'device', act = args[1] || '';
+      var sub = args[0] || 'device';
       if (sub === 'c' || sub === 'con' || sub === 'connection') {
         return { out: 'NAME  UUID                                  TYPE      DEVICE \neth0  5fb06bd0-0bb0-7ffb-45f1-d6edd65f3e03  ethernet  eth0   \n' };
       }
@@ -1421,7 +2750,6 @@
     },
 
     'firewall-cmd': function (args) {
-      var a = args.join(' ');
       if (args.indexOf('--state') >= 0) return { out: (this.firewall.active ? 'running' : 'not running') + '\n', code: this.firewall.active ? 0 : 1 };
       var addSvc = args.filter(function (x) { return x.indexOf('--add-service=') === 0; })[0];
       if (addSvc) {
@@ -1482,7 +2810,7 @@
       var mk = this.readUserFile('Makefile', 'make');
       if (mk.err) return { err: 'make: *** No targets specified and no makefile found.  Stop.\n', code: 2 };
       if (target === 'clean') {
-        var rmRes = this.cmds.rm.call(this, ['-f', 'hello', 'thread_demo']);
+        this.cmds.rm.call(this, ['-f', 'hello', 'thread_demo']);
         return { out: 'rm -f hello thread_demo *.o\n', err: '', code: 0 };
       }
       var outLog = '', errLog = '';
@@ -1512,11 +2840,13 @@
       var d = root.CHEATSHEET && root.CHEATSHEET.filter(function (x) { return x.cmd.split(' ')[0] === a[0]; })[0];
       var extra = {
         help: { desc: 'Liệt kê các lệnh được hỗ trợ trong terminal mô phỏng.', ex: 'help' },
-        type: { desc: 'Cho biết tên lệnh là lệnh nội bộ shell (builtin) hay file thực thi.', ex: 'type cd' },
-        bash: { desc: 'Chạy các dòng lệnh đơn giản trong file script .sh.', ex: 'bash script.sh' },
+        type: { desc: 'Cho biết tên lệnh là lệnh nội bộ shell (builtin), hàm hay file thực thi.', ex: 'type cd' },
+        bash: { desc: 'Chạy file Bash script (.sh). Hỗ trợ -x (debug trace) và -n (kiểm tra cú pháp).', ex: 'bash -x script.sh' },
+        printf: { desc: 'In chuỗi có định dạng chuẩn (%s, %d, \\n) đáng tin cậy hơn echo trong script.', ex: 'printf "%-10s %d\\n" "Linux" 100' },
+        tee: { desc: 'Vừa in stdout ra màn hình vừa ghi ra tệp (-a để ghi nối).', ex: 'echo ok | tee -a run.log' },
         true: { desc: 'Luôn trả về mã thoát thành công (0).', ex: 'true && echo ok' },
         false: { desc: 'Luôn trả về mã thoát thất bại (1).', ex: 'false || echo fallback' },
-        file: { desc: 'Nhận diện kiểu tập tin (thư mục, liên kết mềm, mã nguồn C, file thực thi ELF).', ex: 'file hello.c' },
+        file: { desc: 'Nhận diện kiểu tập tin (thư mục, liên kết mềm, mã nguồn C, script, ELF).', ex: 'file hello.c' },
         groups: { desc: 'Hiển thị các nhóm mà người dùng hiện tại đang thuộc về.', ex: 'groups' },
         uniq: { desc: 'Lọc bỏ các dòng trùng lặp đứng liền kề nhau.', ex: 'sort a.txt | uniq -c' },
         diff: { desc: 'So sánh sự khác biệt từng dòng giữa 2 tập tin.', ex: 'diff a.txt b.txt' }
@@ -1527,13 +2857,13 @@
     },
 
     help: function () {
-      return { out: 'Lệnh hỗ trợ trong terminal giả lập:\n' +
-        '  [File & thư mục] pwd  ls  cd  mkdir  rmdir  touch  cat  echo  cp  mv  rm  ln  file  find  tar\n' +
-        '  [Nội dung & lọc] head  tail  wc  grep  sort  uniq  diff  (|  >  >>  2>/dev/null  2>&1  &&  ||  ;  $?)\n' +
-        '  [Quyền & hệ thống] chmod  chown  umask  whoami  id  groups  sudo  bash  df  du  free  ps  pgrep  systemctl  journalctl\n' +
-        '  [Mạng & Lập trình C] ip  ss  hostnamectl  nmcli  firewall-cmd  ping  gcc  make  gdb  clear  man  help\n\n' +
-        'Lưu ý: Đây là môi trường MÔ PHỎNG trong trình duyệt để luyện lệnh an toàn.\n' +
-        'Thử ngay lập trình C trong thư mục ~/code: cd ~/code && make && ./thread_demo\n' };
+      return { out: 'Lệnh hỗ trợ trong terminal mô phỏng:\n' +
+        '  [File & liên kết]  pwd  ls (-l -a -h -d -i)  cd  mkdir  rmdir  touch  cat  cp  mv  rm  ln  file  readlink  dirname  basename  find  tar  mktemp\n' +
+        '  [Nội dung & lọc]   echo  printf  head  tail  wc  grep  sort  uniq  diff  cut  tr  awk  tee\n' +
+        '  [Bash Script]      if/elif/else/fi  case/esac  for/while/until  fn(){...}  local  return  export  unset  readonly  source  trap  set  read  test/[ ]/[[ ]]\n' +
+        '  [Quyền & vận hành] chmod  chown  umask  whoami  id  groups  who  hostname  sudo  df  du  free  ps  pgrep  systemctl  journalctl\n' +
+        '  [Mạng & C/Pthread] ip  ss  hostnamectl  nmcli  firewall-cmd  ping  gcc  make  gdb  type  which  man  clear  history  help\n\n' +
+        'Hỗ trợ: pipe (|), chuỗi (&& || ;), redirect (> >> 2> 2>&1 >&2 &> < <<< <<EOF), mảng arr=(...), brace {a,b}.\n' };
     }
   };
 
@@ -1584,10 +2914,10 @@
     var err = (res && res.err) ? String(res.err) : '';
     var code = res && res.code != null ? res.code : (err ? 1 : 0);
     if (!cmd) {
-      return { ok: true, title: 'Chưa có câu lệnh nào bị lỗi', why: 'Hãy gõ một câu lệnh vào Terminal (ví dụ: pwd, ls -la, gcc -Wall ...). Khi gặp thông báo đỏ, hệ thống sẽ tự phân tích lý do ở đây.', fix: '', tip: 'Bạn có thể dùng thanh phím tắt nhanh phía trên khung Terminal để chèn ký tự |, &&, ||, 2>/dev/null hoặc -pthread.' };
+      return { ok: true, title: 'Chưa có câu lệnh nào bị lỗi', why: 'Hãy gõ một câu lệnh vào Terminal (ví dụ: pwd, ls -la, gcc -Wall ...). Khi gặp thông báo đỏ, hệ thống sẽ phân tích nguyên nhân tại đây.', fix: '', tip: 'Bạn có thể dùng thanh chèn nhanh phía trên Terminal hoặc mở khung Soạn script nhiều dòng để chạy thử.' };
     }
     if (!err && code === 0) {
-      return { ok: true, title: 'Lệnh chạy thành công (Mã thoát $? = 0)', why: 'Cú pháp hợp lệ, đủ quyền hạn và thực thi hoàn tất không lỗi.', fix: cmd, tip: 'Thử bấm "Kiểm tra tiến độ" hoặc chọn bài tập tiếp theo!' };
+      return { ok: true, title: 'Lệnh chạy thành công (Mã thoát $? = 0)', why: 'Cú pháp hợp lệ, đủ quyền hạn và thực thi hoàn tất không lỗi.', fix: cmd, tip: 'Bạn có thể kiểm tra bước tiếp theo hoặc chuyển sang bài tập mới.' };
     }
     var assignMatch = /^([A-Za-z_][A-Za-z0-9_]*)\s+=\s*(.*)$/.exec(cmd);
     if (assignMatch && /command not found/i.test(err)) {
@@ -1596,7 +2926,26 @@
         title: 'Lỗi đặt khoảng trắng quanh dấu "=" khi gán biến Bash',
         why: 'Trong Bash Shell, gán biến tuyệt đối KHÔNG được có dấu cách trước hoặc sau dấu "=". Khi bạn viết "' + assignMatch[1] + ' = ...", Bash tưởng "' + assignMatch[1] + '" là tên câu lệnh cần chạy.',
         fix: assignMatch[1] + '=' + assignMatch[2],
-        tip: 'Viết liền không khoảng trắng quanh dấu "=" (nếu giá trị có khoảng trắng bên trong mới bọc dấu nháy kép "").'
+        tip: 'Viết liền không khoảng trắng quanh dấu "=" (nếu giá trị có khoảng trắng bên trong thì bọc dấu nháy kép "").'
+      };
+    }
+    if (/^\[[^\s]/.test(cmd) || /\[\s*[^\s]+\]/.test(cmd) || /missing `\]'/.test(err)) {
+      return {
+        ok: false,
+        title: 'Thiếu khoảng trắng bên trong ngoặc vuông [ ... ]',
+        why: 'Trong Bash, dấu "[" là một lệnh thật (tương đương lệnh test), nên bắt buộc phải có khoảng trắng ngay sau "[" và ngay trước "]".',
+        fix: cmd.replace(/\[\s*/g, '[ ').replace(/\s*\]/g, ' ]'),
+        tip: 'Viết đúng: [ -f "ten_file" ] hoặc dùng ngoặc kép của Bash: [[ -f "ten_file" ]].'
+      };
+    }
+    if (/missing `(fi|done|esac|\})'/.test(err)) {
+      var miss = (/missing `(fi|done|esac|\})'/.exec(err) || ['', 'fi'])[1];
+      return {
+        ok: false,
+        title: 'Thiếu từ khóa đóng khối "' + miss + '" trong Bash Script',
+        why: 'Mọi khối điều kiện if phải kết thúc bằng fi, vòng lặp for/while/until kết thúc bằng done, case kết thúc bằng esac, và hàm { kết thúc bằng }.',
+        fix: cmd + '; ' + miss,
+        tip: 'Chạy "bash -n ten_script.sh" để kiểm tra nhanh lỗi cú pháp trước khi chạy thật.'
       };
     }
     if (/undefined reference to [`']pthread_create/i.test(err)) {
@@ -1610,7 +2959,7 @@
     }
     if (/Permission denied/i.test(err)) {
       var target = (/[':]\s*([^\s:']+)/.exec(err) || ['', 'file'])[1];
-      if (/^\.\//.test(cmd) || /\bchmod\b/.test(cmd) === false && /\.sh\b/.test(cmd)) {
+      if (/^\.\//.test(cmd) || (/\bchmod\b/.test(cmd) === false && /\.sh\b/.test(cmd))) {
         return {
           ok: false,
           title: 'Tệp chưa có quyền thực thi (+x) hoặc thiếu quyền truy cập',
@@ -1619,11 +2968,11 @@
           tip: 'Kiểm tra quyền thực tế bằng lệnh "ls -l" (hoặc "ls -ld thu_muc") để biết thiếu r, w hay x.'
         };
       }
-      if (/\bsystemctl\b|\bchown\b|\bfirewall-cmd\b/.test(cmd) && !/^\s*sudo\b/.test(cmd)) {
+      if (/\bsystemctl\b|\bchown\b|\bfirewall-cmd\b|\bhostnamectl\b/.test(cmd) && !/^\s*sudo\b/.test(cmd)) {
         return {
           ok: false,
           title: 'Thiếu quyền quản trị (sudo) khi thay đổi hệ thống',
-          why: 'Thao tác bật/tắt dịch vụ, đổi chủ sở hữu hoặc mở cổng tường lửa ảnh hưởng tới toàn hệ thống nên tài khoản thường bị chặn.',
+          why: 'Thao tác bật/tắt dịch vụ, đổi chủ sở hữu, đổi hostname hoặc mở cổng tường lửa ảnh hưởng tới toàn hệ thống nên tài khoản thường bị chặn.',
           fix: 'sudo ' + cmd,
           tip: 'Thêm từ khóa "sudo " vào trước câu lệnh cần quyền siêu quản trị.'
         };
@@ -1652,14 +3001,14 @@
         title: isRm ? 'Thư mục không rỗng hoặc thiếu tùy chọn đệ quy -r' : 'Thiếu tùy chọn đệ quy -r khi thao tác với thư mục',
         why: isCp ? 'Mặc định cp chỉ sao chép file đơn lẻ; muốn chép cả thư mục và nội dung bên trong phải thêm -r.' : 'Lệnh rmdir chỉ xóa được thư mục rỗng hoàn toàn, còn rm mặc định không xóa thư mục nếu thiếu -r.',
         fix: isCp ? cmd.replace(/\bcp\b/, 'cp -r') : cmd.replace(/\b(rmdir|rm)\b/, 'rm -r'),
-        tip: 'Dùng -r (recursive) để đi xuyên vào toàn bộ thư mục con. Cẩn thận kiểm tra tên trước khi chạy rm -r!'
+        tip: 'Dùng -r (recursive) để đi xuyên vào toàn bộ thư mục con. Luôn kiểm tra tên trước khi chạy rm -r.'
       };
     }
     if (/No such file or directory/i.test(err)) {
       return {
         ok: false,
         title: 'Không tìm thấy file hoặc thư mục (No such file or directory)',
-        why: 'Linux phân biệt chữ HOA/thường tuyệt đối (BaoCao.txt ≠ baocao.txt) và đường dẫn tương đối phụ thuộc vào thư mục bạn đang đứng.',
+        why: 'Linux phân biệt chữ HOA/thường tuyệt đối (BaoCao.txt khác baocao.txt) và đường dẫn tương đối phụ thuộc vào thư mục bạn đang đứng.',
         fix: 'pwd && ls -la',
         tip: 'Gõ "pwd" xem mình đang đứng ở đâu, "ls -la" xem đúng tên tệp (kể cả viết hoa hay file ẩn), và dùng phím Tab tự điền để không gõ nhầm chính tả.'
       };

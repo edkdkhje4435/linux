@@ -3,17 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Linux Khởi Đầu – Học Linux cho người mới</title>
-  <meta name="description" content="Học Linux từ con số 0: bài học tiếng Việt, terminal giả lập an toàn 3 cột, bài tập phân mức, soi lỗi thông minh, trợ lý AI tùy chọn.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230f172a'/%3E%3Cpath d='M22 30l24 20-24 20' stroke='%2322d3ee' stroke-width='9' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M54 72h26' stroke='%2322d3ee' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E">
+  <title>Linux Khởi Đầu – Giáo trình &amp; Thực hành Linux từ con số 0</title>
+  <meta name="description" content="Học Hệ điều hành Linux từ con số 0 đến làm chủ thực tế: lý thuyết chuẩn đại học dễ hiểu, terminal Bash mô phỏng chạy được script thật, bài tập web và máy thật CentOS/Ubuntu, video ngắn hướng dẫn.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%230f172a'/%3E%3Cpath d='M22 30l24 20-24 20' stroke='%2338bdf8' stroke-width='9' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M54 72h26' stroke='%2338bdf8' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=5.0">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=6.0">
 </head>
 <body>
   <header class="topbar">
-    <button id="menuBtn" class="icon-btn" aria-label="Mở menu" aria-expanded="false">&#9776;</button>
+    <button id="menuBtn" class="icon-btn" type="button" aria-label="Mở mục lục" aria-expanded="false">☰</button>
+    <button id="sidebarToggleBtn" class="tool-btn on" type="button" title="Ẩn hoặc hiện cột Mục lục">Mục lục</button>
     <a class="brand" href="#/"><span class="logo">&gt;_</span> Linux Khởi Đầu</a>
     <div class="spacer"></div>
     <div class="topbar-tools">
@@ -22,9 +23,9 @@
         <button id="fontResetBtn" class="tool-btn" type="button" title="Cỡ chữ mặc định">Vừa</button>
         <button id="fontUpBtn" class="tool-btn" type="button" title="Phóng to chữ">A+</button>
       </div>
-      <button id="focusBtn" class="tool-btn" type="button" title="Mở rộng vùng đọc">📖 Đọc rộng</button>
-      <button id="beginnerBtn" class="tool-btn on" type="button" title="Bật/Tắt Giải thích bình dân">💡 <span class="tool-lbl">Bình dân: BẬT</span></button>
-      <button id="themeBtn" class="icon-btn" aria-label="Đổi giao diện sáng/tối" title="Đổi sáng/tối">&#127763;</button>
+      <button id="focusBtn" class="tool-btn" type="button" title="Ẩn hoặc hiện khung Terminal bên phải">Đọc rộng</button>
+      <button id="beginnerBtn" class="tool-btn on" type="button" title="Bật hoặc tắt khung giải thích dễ hiểu"><span class="tool-lbl">Dễ hiểu: BẬT</span></button>
+      <button id="themeBtn" class="tool-btn" type="button" aria-label="Đổi giao diện sáng/tối" title="Đổi giao diện sáng/tối">Tối</button>
     </div>
   </header>
 
@@ -35,15 +36,15 @@
     <aside id="rightDock" class="right-dock" aria-label="Terminal và Soi lỗi" hidden></aside>
   </div>
 
-  <button id="aiFab" class="ai-fab" title="Hỏi gia sư AI">&#129302; Hỏi AI</button>
+  <button id="aiFab" class="ai-fab" type="button" title="Hỏi gia sư AI">Hỏi gia sư AI</button>
   <aside id="aiPanel" class="ai-panel" hidden></aside>
 
-  <script src="js/shell.js?v=5.0"></script>
-  <script src="js/data.js?v=5.0"></script>
-  <script src="js/lessons.js?v=5.0"></script>
-  <script src="js/reading.js?v=5.0"></script>
-  <script src="js/videos.js?v=5.0"></script>
-  <script src="js/ai.js?v=5.0"></script>
-  <script src="js/app.js?v=5.0"></script>
+  <script src="js/shell.js?v=6.0"></script>
+  <script src="js/data.js?v=6.0"></script>
+  <script src="js/lessons.js?v=6.0"></script>
+  <script src="js/reading.js?v=6.0"></script>
+  <script src="js/videos.js?v=6.0"></script>
+  <script src="js/ai.js?v=6.0"></script>
+  <script src="js/app.js?v=6.0"></script>
 </body>
 </html>
