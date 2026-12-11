@@ -11,13 +11,19 @@
     <button id="menuBtn" class="icon-btn" aria-label="Mở menu">&#9776;</button>
     <a class="brand" href="#/"><span class="logo">&gt;_</span> Linux Khởi Đầu</a>
     <div class="spacer"></div>
-    <button id="themeBtn" class="icon-btn" aria-label="Đổi giao diện sáng/tối" title="Đổi sáng/tối">&#127763;</button>
+    <div class="topbar-tools">
+      <div class="font-ctrl"><button id="fontDownBtn" class="tool-btn">A-</button><button id="fontResetBtn" class="tool-btn">Vừa</button><button id="fontUpBtn" class="tool-btn">A+</button></div>
+      <button id="focusBtn" class="tool-btn">📖 Đọc rộng</button>
+      <button id="beginnerBtn" class="tool-btn on">💡 <span class="tool-lbl">Bình dân: BẬT</span></button>
+      <button id="themeBtn" class="icon-btn" aria-label="Đổi giao diện sáng/tối" title="Đổi sáng/tối">&#127763;</button>
+    </div>
   </header>
 
-  <div class="layout">
+  <div class="layout" id="layoutRoot">
     <nav id="sidebar" class="sidebar" aria-label="Điều hướng"></nav>
     <div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div>
     <main id="view" class="view" tabindex="-1"></main>
+    <aside id="rightDock" class="right-dock" hidden></aside>
   </div>
 
   <button id="aiFab" class="ai-fab" title="Hỏi gia sư AI">&#129302; Hỏi AI</button>
@@ -51,12 +57,12 @@ try {
   gs.value = 'overthewire'; gs.dispatchEvent(new Event('input'));
   T('global search includes external resources', document.getElementById('gSearchOut').innerText.indexOf('Bandit') >= 0);
 
-  // lessons (9 lessonsCovering Ch1..Ch7, 3tabs, split-lab, quiz)
-  T('curated 9 lessons covering Ch1-Ch7', LESSONS.length === 9 && LESSONS.some(function(l){ return l.id === 'lap-trinh-c'; }));
+  // lessons (9 lessons covering Ch1..Ch7, 3tabs, analogy, SVG, 27 drills, quiz)
+  T('curated 9 lessons covering Ch1-Ch7 with 27 drills', LESSONS.length === 9 && LESSONS.every(function(l){ return !!l.analogy && Array.isArray(l.drills) && l.drills.length === 3; }));
   LESSONS.forEach(function(l){
     go('#/lesson/' + l.id);
     var v = document.getElementById('view');
-    T('lesson ' + l.id + ' h1+3tabs+quiz (' + l.quiz.length + ' questions)', v.querySelector('h1') && v.querySelectorAll('.lesson-tab-btn').length === 3 && l.quiz.length >= 8 && v.querySelectorAll('.qitem').length === l.quiz.length);
+    T('lesson ' + l.id + ' h1+3tabs+analogy+drills+quiz (' + l.quiz.length + ' questions)', v.querySelector('h1') && v.querySelectorAll('.lesson-tab-btn').length === 3 && !!v.querySelector('.analogy-box') && v.querySelectorAll('.drill-card').length === 3 && l.quiz.length >= 8 && v.querySelectorAll('.qitem').length === l.quiz.length);
     v.querySelector('[data-tab="lab"]').click();
     var mt = v.querySelectorAll('.mini-term');
     T('lesson ' + l.id + ' lab split-screen + steps', !document.getElementById('panelLab').hidden && v.querySelectorAll('.lab-steps li').length === l.lab.steps.length);
@@ -160,9 +166,40 @@ try {
   document.getElementById('themeBtn').click(); T('theme toggles', !!document.documentElement.getAttribute('data-theme'));
   // copy buttons & lesson fixes
   go('#/lesson/gioi-thieu'); T('copy buttons added', document.querySelectorAll('pre .copy-btn').length > 0);
-  T('lesson 1 renders C:\\ and D:\\ backslashes', document.getElementById('panelTheory').innerText.indexOf('C:\\') >= 0 && document.getElementById('panelTheory').innerText.indexOf('D:\\') >= 0);
-  go('#/lesson/tap-tin'); T('lesson 4 headings sequential (4. Duong ong)', document.getElementById('panelTheory').innerText.indexOf('4. Đường ống') >= 0);
+  T('lesson 1 renders C:\\ and D:\\ backslashes & SVG diagram', document.getElementById('panelTheory').innerText.indexOf('C:\\') >= 0 && document.getElementById('panelTheory').innerText.indexOf('D:\\') >= 0 && document.querySelectorAll('#panelTheory svg.diagram-svg').length === 1);
+  go('#/lesson/tap-tin'); T('lesson 4 headings sequential & Pipe SVG', document.getElementById('panelTheory').innerText.indexOf('4. Đường ống') >= 0 && document.querySelectorAll('#panelTheory svg.diagram-svg').length === 1);
+  go('#/lesson/phan-quyen'); T('lesson 5 Permission SVG present', document.querySelectorAll('#panelTheory svg.diagram-svg').length === 1);
   go('#/lesson/mang-ssh'); T('lesson 6 headings sequential (3. SSH)', document.getElementById('panelTheory').innerText.indexOf('3. SSH') >= 0);
+
+  // v5 UI upgrades: Font scale, Beginner toggle, Drill multi-path hints/answers, Right Dock & Smart Soi Loi
+  document.getElementById('fontUpBtn').click(); T('fontUpBtn sets data-font=lg', document.documentElement.getAttribute('data-font') === 'lg');
+  document.getElementById('fontResetBtn').click(); T('fontResetBtn sets data-font=md', document.documentElement.getAttribute('data-font') === 'md');
+  document.getElementById('beginnerBtn').click(); T('beginnerBtn hides analogy', document.body.classList.contains('hide-analogy'));
+  document.getElementById('beginnerBtn').click(); T('beginnerBtn restores analogy', !document.body.classList.contains('hide-analogy'));
+  go('#/lesson/lap-trinh-c');
+  T('lesson 8 renders GCC/Mutex SVG', document.querySelectorAll('#panelTheory svg.diagram-svg').length === 1);
+  T('rightDock visible on desktop lesson view', !document.getElementById('rightDock').hidden);
+  document.querySelector('[data-tab="lab"]').click();
+  var dCard = document.querySelector('#panelLab .drill-card');
+  dCard.querySelector('.btn-drill-hint').click();
+  T('drill hint shows >=2 thinking paths separately from answer', !dCard.querySelector('.hint-panel').hidden && dCard.querySelectorAll('.hint-path-item').length >= 2 && dCard.querySelector('.sol-wrap').hidden);
+  dCard.querySelector('.btn-drill-sol').click();
+  T('drill answer shows command, expected output & flag explanation', !dCard.querySelector('.sol-wrap').hidden && !!dCard.querySelector('.sol-out-box') && !!dCard.querySelector('.sol-explain-box'));
+  document.querySelector('#panelLab .drill-filter-btn[data-diff="exam"]').click();
+  T('drill filter narrows to exam level', Array.prototype.filter.call(document.querySelectorAll('#panelLab .drill-card'), function(c){ return !c.hidden; }).length === 1);
+  document.querySelector('#panelLab .drill-filter-btn[data-diff="all"]').click();
+  // Test quick-insert chip and Smart Error Diagnosis + back button
+  var dockInp = document.querySelector('#rightDock .term-line input');
+  var chip = document.querySelector('#rightDock .quick-chip');
+  chip.click();
+  T('quick chip inserts snippet into dock terminal', dockInp.value.length > 0);
+  dockInp.value = 'ipconfig';
+  dockInp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  T('dock terminal error shows Smart Diagnosis bar', !!document.querySelector('#rightDock .err-assist-bar'));
+  document.querySelector('#rightDock .err-assist-bar button').click();
+  T('Smart Diagnosis shows backToTermBtn', document.getElementById('dockDiagPane').innerText.indexOf('ip a') >= 0 && !!document.getElementById('backToTermBtn'));
+  document.getElementById('backToTermBtn').click();
+  T('backToTermBtn returns cleanly to terminal pane', !document.getElementById('dockTermPane').hidden);
   // mobile drawer & / shortcut
   document.getElementById('menuBtn').click();
   T('menuBtn toggles aria-expanded and closes AI panel', document.getElementById('menuBtn').getAttribute('aria-expanded') === 'true' && !document.getElementById('sidebarBackdrop').hidden && document.getElementById('aiPanel').hidden);
@@ -242,8 +279,8 @@ function testViewportOverflow(vw, vh) {
       }
     };
     ifr.srcdoc = '<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="' + base + '"><link rel="stylesheet" href="css/style.css"></head><body>' +
-      '<header class="topbar"><button id="menuBtn" class="icon-btn">&#9776;</button><a class="brand" href="#/"><span class="logo">&gt;_</span> Linux Khởi Đầu</a><div class="spacer"></div><button id="themeBtn" class="icon-btn">&#127763;</button></header>' +
-      '<div class="layout"><nav id="sidebar" class="sidebar"></nav><div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div><main id="view" class="view" tabindex="-1"></main></div>' +
+      '<header class="topbar"><button id="menuBtn" class="icon-btn">&#9776;</button><a class="brand" href="#/"><span class="logo">&gt;_</span> Linux Khởi Đầu</a><div class="spacer"></div><div class="topbar-tools"><div class="font-ctrl"><button id="fontDownBtn" class="tool-btn">A-</button><button id="fontResetBtn" class="tool-btn">Vừa</button><button id="fontUpBtn" class="tool-btn">A+</button></div><button id="focusBtn" class="tool-btn">📖 Đọc rộng</button><button id="beginnerBtn" class="tool-btn on">💡 <span class="tool-lbl">Bình dân: BẬT</span></button><button id="themeBtn" class="icon-btn">&#127763;</button></div></header>' +
+      '<div class="layout" id="layoutRoot"><nav id="sidebar" class="sidebar"></nav><div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div><main id="view" class="view" tabindex="-1"></main><aside id="rightDock" class="right-dock" hidden></aside></div>' +
       '<button id="aiFab" class="ai-fab">AI</button><aside id="aiPanel" class="ai-panel" hidden></aside>' +
       '<script src="js/shell.js"><\/script><script src="js/data.js"><\/script><script src="js/lessons.js"><\/script><script src="js/reading.js"><\/script><script src="js/videos.js"><\/script><script src="js/ai.js"><\/script><script src="js/app.js"><\/script>' +
       '</body></html>';
@@ -255,6 +292,8 @@ AI.discoverModels().then(function(dm) {
   return testViewportOverflow(320, 568);
 }).then(function() {
   return testViewportOverflow(375, 812);
+}).then(function() {
+  return testViewportOverflow(1180, 800);
 }).then(function() {
   return testViewportOverflow(1280, 900);
 }).then(function() {

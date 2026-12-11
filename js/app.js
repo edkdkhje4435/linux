@@ -63,8 +63,51 @@
     return Math.round(100 * done / (LESSONS.length + CHALLENGES.length));
   }
 
-  /* ---------- Giao diện sáng/tối & Sidebar di động ---------- */
+  /* ---------- Giao diện sáng/tối, cỡ chữ, Bình dân, Đọc rộng & Sidebar di động ---------- */
   var backdrop = $('#sidebarBackdrop');
+  var dockEl = $('#rightDock');
+  var layoutRoot = $('#layoutRoot') || $('.layout');
+  var activeDockTerm = null;
+  var activeLabTerm = null;
+  var lastTermCmd = '';
+  var lastTermRes = null;
+  var beginnerOn = localStorage.getItem('lh_beginner') !== '0';
+  var focusOn = false;
+  var fontMode = localStorage.getItem('lh_font') || 'md';
+
+  function applyFont(m) {
+    fontMode = (m === 'sm' || m === 'lg') ? m : 'md';
+    document.documentElement.setAttribute('data-font', fontMode);
+    localStorage.setItem('lh_font', fontMode);
+    if ($('#fontDownBtn')) $('#fontDownBtn').classList.toggle('on', fontMode === 'sm');
+    if ($('#fontResetBtn')) $('#fontResetBtn').classList.toggle('on', fontMode === 'md');
+    if ($('#fontUpBtn')) $('#fontUpBtn').classList.toggle('on', fontMode === 'lg');
+  }
+  function applyBeginner(on) {
+    beginnerOn = !!on;
+    localStorage.setItem('lh_beginner', beginnerOn ? '1' : '0');
+    document.body.classList.toggle('hide-analogy', !beginnerOn);
+    if ($('#beginnerBtn')) {
+      $('#beginnerBtn').classList.toggle('on', beginnerOn);
+      $('#beginnerBtn').innerHTML = '💡 <span class="tool-lbl">Bình dân: ' + (beginnerOn ? 'BẬT' : 'TẮT') + '</span>';
+    }
+  }
+  function applyFocus(on) {
+    focusOn = !!on;
+    document.body.classList.toggle('reading-focus', focusOn);
+    if ($('#focusBtn')) {
+      $('#focusBtn').classList.toggle('on', focusOn);
+      $('#focusBtn').textContent = focusOn ? '▤ Hiện Terminal phải' : '📖 Đọc rộng';
+    }
+  }
+  applyFont(fontMode);
+  applyBeginner(beginnerOn);
+  if ($('#fontDownBtn')) $('#fontDownBtn').onclick = function () { applyFont('sm'); };
+  if ($('#fontResetBtn')) $('#fontResetBtn').onclick = function () { applyFont('md'); };
+  if ($('#fontUpBtn')) $('#fontUpBtn').onclick = function () { applyFont('lg'); };
+  if ($('#beginnerBtn')) $('#beginnerBtn').onclick = function () { applyBeginner(!beginnerOn); };
+  if ($('#focusBtn')) $('#focusBtn').onclick = function () { applyFocus(!focusOn); };
+
   function setSidebarOpen(open) {
     sidebar.classList.toggle('open', open);
     if (backdrop) backdrop.hidden = !open;
@@ -128,14 +171,32 @@
   }
 
   /* ---------- Terminal component ---------- */
-  function mountTerminal(el, setup, onRun) {
+  var QUICK_CHIPS = [
+    { lbl: '|', ins: ' | ' },
+    { lbl: '&&', ins: ' && ' },
+    { lbl: '||', ins: ' || ' },
+    { lbl: '>', ins: ' > ' },
+    { lbl: '>>', ins: ' >> ' },
+    { lbl: '2>/dev/null', ins: ' 2>/dev/null' },
+    { lbl: '-la', ins: ' -la' },
+    { lbl: 'sudo', ins: 'sudo ' },
+    { lbl: 'chmod +x', ins: 'chmod +x ' },
+    { lbl: '-pthread', ins: ' -pthread ' },
+    { lbl: '~/code', ins: '~/code' }
+  ];
+
+  function mountTerminal(el, setup, onRun, opts) {
+    opts = opts || {};
     var sh, hist = [], hi = 0;
-    el.innerHTML = '<div class="term"><div class="term-head"><i style="background:#ef4444"></i><i style="background:#f59e0b"></i><i style="background:#22c55e"></i><span class="term-title">Terminal mô phỏng trong trình duyệt (an toàn – dùng WSL2/Máy ảo cho Linux thật)</span><button type="button" data-act="reset">↺ Làm lại</button></div><div class="term-body"></div></div>';
+    var qbHtml = opts.quickBar ? ('<div class="term-quickbar">' + QUICK_CHIPS.map(function (c) {
+      return '<button type="button" class="quick-chip" data-ins="' + esc(c.ins) + '" title="Chèn nhanh">' + esc(c.lbl) + '</button>';
+    }).join('') + '</div>') : '';
+    el.innerHTML = qbHtml + '<div class="term"><div class="term-head"><i style="background:#ef4444"></i><i style="background:#f59e0b"></i><i style="background:#22c55e"></i><span class="term-title">' + esc(opts.title || 'Terminal mô phỏng trong trình duyệt') + '</span>' + (opts.onDiagnose ? '<button type="button" data-act="diag" style="margin-right:4px">🔍 Soi lỗi</button>' : '') + '<button type="button" data-act="reset">↺ Làm lại</button></div><div class="term-body"></div></div>';
     var body = $('.term-body', el);
     var line, input, promptEl;
     function reset() {
       var s = setup(); sh = new Shell(s.tree, { cwd: s.cwd, services: s.services }); hist = []; hi = 0; body.innerHTML = ''; line = null;
-      print('Gõ <b>help</b> để xem lệnh hỗ trợ (hỗ trợ cả <code>&amp;&amp;</code>, <code>||</code>, <code>|</code>, <code>find</code>, <code>tar</code>, <code>systemctl</code>…). Dùng <b>Tab</b> tự điền, <b>↑</b>/<b>↓</b> gọi lại lệnh.', 'ln', true);
+      print('Gõ <b>help</b> để xem lệnh hỗ trợ (<code>&amp;&amp;</code>, <code>||</code>, <code>|</code>, <code>find</code>, <code>tar</code>, <code>gcc</code>, <code>systemctl</code>…). Dùng <b>Tab</b> tự điền, <b>↑</b>/<b>↓</b> gọi lại lệnh.', 'ln', true);
       newLine(); if (onRun) onRun(sh, hist, true);
     }
     function print(t, cls, html) {
@@ -151,6 +212,16 @@
       line.appendChild(promptEl); line.appendChild(input); body.appendChild(line);
       input.addEventListener('keydown', onKey); body.scrollTop = body.scrollHeight;
     }
+    function insertSnippet(str) {
+      if (!input) return;
+      var start = input.selectionStart != null ? input.selectionStart : input.value.length;
+      var end = input.selectionEnd != null ? input.selectionEnd : input.value.length;
+      var v = input.value;
+      input.value = v.slice(0, start) + str + v.slice(end);
+      var pos = start + str.length;
+      input.focus();
+      try { input.setSelectionRange(pos, pos); } catch (e) {}
+    }
     function lcp(arr) { var p = arr[0]; arr.forEach(function (s) { while (s.indexOf(p) !== 0) p = p.slice(0, -1); }); return p; }
     function onKey(e) {
       if (e.key === 'Enter') {
@@ -159,13 +230,24 @@
         print(pr + cmd, 'pr');
         if (cmd.trim()) { hist.push(cmd.trim()); }
         hi = hist.length;
-        var t = cmd.trim();
         var r = sh.run(cmd);
+        lastTermCmd = cmd.trim();
+        lastTermRes = r;
         if (r.clear) body.innerHTML = '';
         if (r.out) { print(r.out.replace(/\n$/, '')); }
-        if (r.err) { print(r.err.replace(/\n$/, ''), 'err'); }
+        if (r.err) {
+          print(r.err.replace(/\n$/, ''), 'err');
+          if (opts.onDiagnose && cmd.trim()) {
+            var diagInfo = Shell.diagnose(cmd, r);
+            var bar = document.createElement('div');
+            bar.className = 'err-assist-bar';
+            bar.innerHTML = '<span>⚠️ <b>' + esc(diagInfo.title) + '</b></span><button type="button">🔍 Soi lỗi chi tiết</button>';
+            $('button', bar).onclick = function () { opts.onDiagnose(cmd, r); };
+            body.insertBefore(bar, line || null);
+          }
+        }
         newLine(); input.focus();
-        if (onRun) onRun(sh, hist, false);
+        if (onRun) onRun(sh, hist, false, cmd, r);
       } else if (e.key === 'ArrowUp') { e.preventDefault(); if (hi > 0) { hi--; input.value = hist[hi]; } }
       else if (e.key === 'ArrowDown') { e.preventDefault(); if (hi < hist.length - 1) { hi++; input.value = hist[hi]; } else { hi = hist.length; input.value = ''; } }
       else if (e.key === 'Tab') {
@@ -186,9 +268,15 @@
       } else if (e.key === 'l' && e.ctrlKey) { e.preventDefault(); body.innerHTML = ''; var v = input.value; line.remove(); newLine(); input.value = v; input.focus(); }
     }
     body.addEventListener('click', function () { if (input && !getSelection().toString()) input.focus(); });
+    $$('.quick-chip', el).forEach(function (btn) {
+      btn.onclick = function () { insertSnippet(btn.getAttribute('data-ins')); };
+    });
+    if ($('[data-act=diag]', el) && opts.onDiagnose) {
+      $('[data-act=diag]', el).onclick = function () { opts.onDiagnose(lastTermCmd, lastTermRes); };
+    }
     $('[data-act=reset]', el).onclick = reset;
     reset();
-    return { reset: reset, shell: function () { return sh; }, history: function () { return hist; }, focus: function () { if (input) input.focus(); } };
+    return { reset: reset, shell: function () { return sh; }, history: function () { return hist; }, focus: function () { if (input) input.focus(); }, insert: insertSnippet, lastRun: function () { return { cmd: lastTermCmd, res: lastTermRes }; } };
   }
 
   /* ---------- Chung: nút sao chép cho <pre> ---------- */
@@ -392,8 +480,9 @@
       '<button type="button" class="lesson-tab-btn" role="tab" aria-selected="false" data-tab="quiz">📝 3. Trắc nghiệm (' + L.quiz.length + ' câu) ' + (progress.quiz[L.id] != null ? '<span class="done">(' + progress.quiz[L.id] + '/' + L.quiz.length + ')</span>' : '') + '</button>' +
       '</div>';
 
-    // Panel 1: Lý thuyết
-    h += '<div class="lesson-tab-panel" id="panelTheory">' + L.body;
+    // Panel 1: Lý thuyết (kèm khung Giải thích bình dân theo bài học)
+    var analogyHtml = L.analogy ? '<div class="analogy-box"><b>💡 Giải thích bình dân (Cho người mới):</b> ' + L.analogy + '</div>' : '';
+    h += '<div class="lesson-tab-panel" id="panelTheory">' + analogyHtml + L.body;
     var relCh = CHALLENGES.filter(function (c) { return c.lesson === L.id || c.id === L.practice; });
     var relRd = READING.filter(function (r) { return r.lesson === L.id; });
     if (relCh.length || relRd.length) {
@@ -408,13 +497,55 @@
     }
     h += '<div class="row" style="margin-top:20px"><button type="button" class="btn" id="goLabBtn">Sang phần gõ thử Terminal →</button><button type="button" class="btn alt" id="goQuizBtn">Làm trắc nghiệm (' + L.quiz.length + ' câu) →</button></div></div>';
 
-    // Panel 2: Thực hành gõ thử (Chia đôi màn hình: bên trái hướng dẫn + check live, bên phải Terminal)
+    // Panel 2: Thực hành gõ thử + Bài tập phân mức (Cơ bản / Chuẩn kiểm tra / Vận dụng)
     var labData = L.lab || { intro: 'Gõ thử các lệnh vừa học vào Terminal để quan sát kết quả thực tế:', steps: [] };
+    var drills = L.drills || [];
+    var drillSectionHtml = '';
+    if (drills.length) {
+      var cEasy = drills.filter(function (d) { return d.diff === 'easy'; }).length;
+      var cExam = drills.filter(function (d) { return d.diff === 'exam'; }).length;
+      var cHard = drills.filter(function (d) { return d.diff === 'hard'; }).length;
+      drillSectionHtml = '<div class="drill-section">' +
+        '<h3>🧪 Bài tập thực hành tự luyện (' + drills.length + ' bài phân mức)</h3>' +
+        '<p style="color:var(--muted);font-size:.9rem;margin-top:0">Bấm <b>💡 Xem gợi ý đa hướng</b> để chọn tư duy phù hợp (chưa lộ đáp án), chỉ xem <b>🔑 Đáp án chuẩn</b> sau khi bạn đã tự gõ thử trong Terminal.</p>' +
+        '<div class="drill-filter-bar" role="group" aria-label="Lọc độ khó bài tập">' +
+        '<button type="button" class="drill-filter-btn active" data-diff="all">Tất cả (' + drills.length + ')</button>' +
+        (cEasy ? '<button type="button" class="drill-filter-btn" data-diff="easy">🟢 Cơ bản (' + cEasy + ')</button>' : '') +
+        (cExam ? '<button type="button" class="drill-filter-btn" data-diff="exam">🔵 Chuẩn kiểm tra (' + cExam + ')</button>' : '') +
+        (cHard ? '<button type="button" class="drill-filter-btn" data-diff="hard">🟣 Vận dụng (' + cHard + ')</button>' : '') +
+        '</div>' +
+        '<div id="drillList">' + drills.map(function (d) {
+          var badge = d.diff === 'hard'
+            ? '<span class="diff-badge diff-hard">🟣 Vận dụng</span>'
+            : (d.diff === 'exam' ? '<span class="diff-badge diff-exam">🔵 Chuẩn kiểm tra</span>' : '<span class="diff-badge diff-easy">🟢 Cơ bản</span>');
+          var hintsHtml = '<div class="hint-panel" hidden><b>💡 Gợi ý đa hướng tư duy (cùng ra kết quả, chưa lộ đáp án):</b><div class="hint-paths-list">' +
+            (d.hints || []).map(function (hn) {
+              return '<div class="hint-path-item"><div class="hint-path-title">' + esc(hn.title) + '</div><div class="hint-path-body">' + hn.body + '</div></div>';
+            }).join('') + '</div></div>';
+          var solHtml = '<div class="sol-wrap" hidden>' +
+            '<div style="font-size:.82rem;font-weight:700;color:var(--muted);margin-bottom:4px">🔑 Đáp án chuẩn (tham khảo sau khi đã tự gõ):</div>' +
+            '<pre><code>' + esc(d.answer) + '</code></pre>' +
+            '<div class="sol-out-box"><b>📤 Kết quả mong đợi trên màn hình:</b><pre><code>' + esc(d.expectedOut || '') + '</code></pre></div>' +
+            ((d.explain && d.explain.length) ? '<div class="sol-explain-box"><b>🧠 Giải thích từng cờ lệnh &amp; ký tự đặc biệt:</b><ul>' + d.explain.map(function (e) { return '<li>' + e + '</li>'; }).join('') + '</ul></div>' : '') +
+            '</div>';
+          return '<div class="drill-card" data-drill-id="' + esc(d.id) + '" data-diff="' + esc(d.diff) + '">' +
+            '<div class="drill-top"><div>' + badge + '<h4 style="display:inline;margin:0">' + esc(d.title) + '</h4> <span class="done drill-ok" hidden>✔ Đã đạt</span></div>' +
+            '<div class="row" style="margin:0">' +
+            '<button type="button" class="btn small alt btn-drill-hint">💡 Xem gợi ý</button>' +
+            '<button type="button" class="btn small alt btn-drill-sol">🔑 Xem đáp án chuẩn</button>' +
+            '<button type="button" class="btn small btn-drill-go">▶ Thực hành ở Terminal →</button>' +
+            '</div></div>' +
+            '<p style="margin:8px 0 0;font-size:.92rem">' + esc(d.desc) + '</p>' +
+            hintsHtml + solHtml +
+            '</div>';
+        }).join('') + '</div></div>';
+    }
     h += '<div class="lesson-tab-panel" id="panelLab" hidden>' +
       '<div class="split-lab">' +
       '<div class="lab-guide"><h4>⌨️ Hướng dẫn gõ thử – Bài ' + (idx + 1) + '</h4><p style="margin:4px 0 8px">' + esc(labData.intro) + '</p><ul class="lab-steps" id="labSteps"></ul><div id="labDoneMsg"></div></div>' +
       '<div><div class="mini-term" data-id="' + (sandboxes['t-' + L.id] ? 't-' + L.id : 't-default') + '"></div></div>' +
       '</div>' +
+      drillSectionHtml +
       '<div class="row" style="margin-top:16px"><button type="button" class="btn alt" id="backTheoryBtn">← Xem lại lý thuyết</button><button type="button" class="btn" id="labToQuizBtn">Sang làm trắc nghiệm (' + L.quiz.length + ' câu) →</button></div>' +
       '</div>';
 
@@ -436,27 +567,169 @@
     h += '<div class="pager">' + (idx > 0 ? '<a class="btn alt" href="#/lesson/' + LESSONS[idx - 1].id + '">← ' + esc(LESSONS[idx - 1].title.split(' (')[0]) + '</a>' : '<span></span>') + (idx < LESSONS.length - 1 ? '<a class="btn" href="#/lesson/' + LESSONS[idx + 1].id + '">' + esc(LESSONS[idx + 1].title.split(' (')[0]) + ' →</a>' : '<a class="btn" href="#/practice">Sang phòng luyện tập →</a>') + '</div>';
     view.innerHTML = h;
 
-    // Kích hoạt Terminal + theo dõi tiến độ gõ thử trong Tab 2
+    // Kích hoạt Terminal + theo dõi tiến độ gõ thử trong Tab 2 & Cột 3 Dock phải
+    var selectedDrill = null;
     function updateLabSteps(sh, hist) {
       var ul = $('#labSteps'), msgEl = $('#labDoneMsg');
-      if (!ul) return;
-      if (!labData.steps.length) { ul.innerHTML = ''; return; }
-      var allOk = true;
-      ul.innerHTML = labData.steps.map(function (st) {
-        var ok = false; try { ok = !!st.check(sh, hist); } catch (e) { }
-        if (!ok) allOk = false;
-        return '<li class="' + (ok ? 'ok' : '') + '"><span class="st">' + (ok ? '✓' : '') + '</span><div><code class="lab-cmd">' + esc(st.cmd) + '</code><span class="lab-desc">' + esc(st.label) + '</span></div></li>';
-      }).join('');
-      if (msgEl) {
-        msgEl.innerHTML = (allOk && hist.length)
-          ? '<div class="success" style="margin-top:10px">🎉 <b>Tuyệt vời!</b> Bạn đã gõ thử xong tất cả các bước của bài này. Hãy chuyển sang tab <b>3. Trắc nghiệm</b>!</div>'
-          : '';
+      if (ul) {
+        if (!labData.steps.length) { ul.innerHTML = ''; }
+        else {
+          var allOk = true;
+          ul.innerHTML = labData.steps.map(function (st) {
+            var ok = false; try { ok = !!st.check(sh, hist); } catch (e) { }
+            if (!ok) allOk = false;
+            return '<li class="' + (ok ? 'ok' : '') + '"><span class="st">' + (ok ? '✓' : '') + '</span><div><code class="lab-cmd">' + esc(st.cmd) + '</code><span class="lab-desc">' + esc(st.label) + '</span></div></li>';
+          }).join('');
+          if (msgEl) {
+            msgEl.innerHTML = (allOk && hist.length)
+              ? '<div class="success" style="margin-top:10px">🎉 <b>Tuyệt vời!</b> Bạn đã gõ thử xong tất cả các bước của bài này. Hãy chuyển sang tab <b>3. Trắc nghiệm</b>!</div>'
+              : '';
+          }
+        }
+      }
+      drills.forEach(function (d) {
+        var card = $('.drill-card[data-drill-id="' + d.id + '"]');
+        if (!card) return;
+        var ok = false;
+        try { ok = !!d.check(sh, hist); } catch (e) { }
+        card.classList.toggle('done', ok);
+        var okBadge = $('.drill-ok', card);
+        if (okBadge) okBadge.hidden = !ok;
+        if (selectedDrill && selectedDrill.id === d.id && $('#dockDrillStatus')) {
+          $('#dockDrillStatus').innerHTML = ok
+            ? '<span class="done">✔ Đã hoàn thành bài tập này!</span>'
+            : '<span style="color:var(--muted)">Đang thực hành trong Terminal bên dưới…</span>';
+        }
+      });
+    }
+
+    function openDiagnoseInDock(cmd, res) {
+      var info = Shell.diagnose(cmd, res);
+      var paneDiag = $('#dockDiagPane');
+      if (paneDiag) {
+        paneDiag.innerHTML = '<div class="diag-card ' + (info.ok ? 'is-ok' : 'is-err') + '">' +
+          '<b>' + (info.ok ? '✅ ' : '⚠️ ') + esc(info.title) + '</b>' +
+          (cmd ? '<div style="margin-top:6px;font-size:.82rem;color:var(--muted)">Lệnh vừa gõ: <code>' + esc(cmd) + '</code></div>' : '') +
+          '<p style="margin:6px 0">' + esc(info.why) + '</p>' +
+          (info.fix ? '<div style="font-size:.82rem;font-weight:700">💡 Gợi ý sửa đúng:</div><div class="diag-fix">' + esc(info.fix) + '</div>' : '') +
+          '<p style="margin:6px 0 0;color:var(--muted);font-size:.82rem">📘 ' + esc(info.tip) + '</p>' +
+          '<div class="row" style="margin:10px 0 0"><button type="button" class="btn small" id="backToTermBtn">✏️ Quay lại gõ lệnh Terminal</button></div>' +
+          '</div>';
+        if ($('#backToTermBtn')) {
+          $('#backToTermBtn').onclick = function () {
+            switchDockTab('term');
+            if (activeDockTerm && window.innerWidth >= 1120) activeDockTerm.focus();
+            else if (activeLabTerm) activeLabTerm.focus();
+          };
+        }
+      }
+      if (window.innerWidth >= 1120 && !focusOn) switchDockTab('diag');
+      else {
+        // Trên màn hình nhỏ không có dock phải: mở trợ giảng modal/AI box nhẹ hoặc chèn hộp Soi lỗi ngay dưới terminal
+        var fb = $('#labDiagInline');
+        if (!fb && $('#panelLab .mini-term')) {
+          fb = document.createElement('div'); fb.id = 'labDiagInline'; fb.style.marginTop = '8px';
+          $('#panelLab .mini-term').parentElement.appendChild(fb);
+        }
+        if (fb && paneDiag) { fb.innerHTML = paneDiag.innerHTML; if ($('#backToTermBtn', fb)) $('#backToTermBtn', fb).onclick = function () { fb.innerHTML = ''; if (activeLabTerm) activeLabTerm.focus(); }; }
       }
     }
+
+    function switchDockTab(tab) {
+      if (!dockEl) return;
+      $$('.dock-tab-btn', dockEl).forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-dock-tab') === tab); });
+      if ($('#dockTermPane')) $('#dockTermPane').hidden = (tab !== 'term');
+      if ($('#dockDiagPane')) $('#dockDiagPane').hidden = (tab !== 'diag');
+    }
+
     var termInsts = $$('.mini-term').map(function (el) {
-      return mountTerminal(el, sandboxes[el.getAttribute('data-id')] || defaultSetup, function (sh, hist) {
+      return mountTerminal(el, sandboxes['t-' + L.id] || defaultSetup, function (sh, hist) {
         updateLabSteps(sh, hist);
+      }, { quickBar: true, onDiagnose: openDiagnoseInDock });
+    });
+    activeLabTerm = termInsts[0] || null;
+
+    // Dựng cột 3 bên phải (#rightDock) cho chế độ học 3 cột trực diện trên desktop
+    if (dockEl) {
+      dockEl.innerHTML = '<div class="dock-tabs" role="tablist">' +
+        '<button type="button" class="dock-tab-btn active" data-dock-tab="term">⌨️ Terminal thực hành</button>' +
+        '<button type="button" class="dock-tab-btn" data-dock-tab="diag">🔍 Soi lỗi lệnh</button>' +
+        '</div>' +
+        '<div class="dock-pane" id="dockTermPane">' +
+        '<div class="active-drill-banner" id="dockDrillBanner" hidden>' +
+        '<div class="ad-head"><b id="dockDrillTitle"></b><button type="button" class="tool-btn" id="dockDrillClear" style="padding:2px 7px;font-size:.74rem">✕ Đóng</button></div>' +
+        '<div id="dockDrillDesc" style="margin-bottom:4px"></div>' +
+        '<div id="dockDrillStatus"></div>' +
+        '</div>' +
+        '<div class="dock-term"></div>' +
+        '<div style="margin-top:10px;font-size:.82rem;color:var(--muted)">💡 Đang mở bài <b>' + esc(L.title.split(' (')[0]) + '</b>: vừa đọc lý thuyết ở giữa vừa gõ thử ngay bên này.</div>' +
+        '</div>' +
+        '<div class="dock-pane" id="dockDiagPane" hidden><div class="diag-card"><b>🔍 Trợ lý Soi lỗi lệnh Linux</b><p style="margin:6px 0 0;color:var(--muted)">Khi bạn gõ lệnh bị lỗi (ví dụ <code>Permission denied</code>, quên <code>-pthread</code>, đặt khoảng trắng quanh dấu <code>=</code>...), hệ thống sẽ phân tích nguyên nhân và gợi ý sửa ở đây.</p></div></div>';
+
+      $$('.dock-tab-btn', dockEl).forEach(function (b) {
+        b.onclick = function () { switchDockTab(b.getAttribute('data-dock-tab')); };
       });
+      if ($('#dockDrillClear')) {
+        $('#dockDrillClear').onclick = function () {
+          selectedDrill = null;
+          $('#dockDrillBanner').hidden = true;
+          $$('.drill-card').forEach(function (c) { c.classList.remove('selected'); });
+        };
+      }
+      var dTermEl = $('.dock-term', dockEl);
+      if (dTermEl) {
+        activeDockTerm = mountTerminal(dTermEl, sandboxes['t-' + L.id] || defaultSetup, function (sh, hist) {
+          updateLabSteps(sh, hist);
+        }, { quickBar: true, title: 'Terminal Thực Hành (Cột 3 – Bài ' + (idx + 1) + ')', onDiagnose: openDiagnoseInDock });
+      }
+    }
+
+    // Xử lý bộ lọc độ khó và các nút trong từng Drill card
+    $$('.drill-filter-btn').forEach(function (btn) {
+      btn.onclick = function () {
+        var df = btn.getAttribute('data-diff');
+        $$('.drill-filter-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
+        $$('.drill-card').forEach(function (c) { c.hidden = (df !== 'all' && c.getAttribute('data-diff') !== df); });
+      };
+    });
+    $$('.drill-card').forEach(function (card) {
+      var did = card.getAttribute('data-drill-id');
+      var drillObj = drills.filter(function (x) { return x.id === did; })[0];
+      var hintBtn = $('.btn-drill-hint', card), hintPanel = $('.hint-panel', card);
+      var solBtn = $('.btn-drill-sol', card), solWrap = $('.sol-wrap', card);
+      var goBtn = $('.btn-drill-go', card);
+      if (hintBtn && hintPanel) {
+        hintBtn.onclick = function () {
+          hintPanel.hidden = !hintPanel.hidden;
+          hintBtn.textContent = hintPanel.hidden ? '💡 Xem gợi ý' : '🙈 Ẩn gợi ý';
+        };
+      }
+      if (solBtn && solWrap) {
+        solBtn.onclick = function () {
+          solWrap.hidden = !solWrap.hidden;
+          solBtn.textContent = solWrap.hidden ? '🔑 Xem đáp án chuẩn' : '🙈 Ẩn đáp án';
+        };
+      }
+      if (goBtn && drillObj) {
+        goBtn.onclick = function () {
+          selectedDrill = drillObj;
+          $$('.drill-card').forEach(function (c) { c.classList.toggle('selected', c === card); });
+          if (window.innerWidth >= 1120 && !focusOn && dockEl && !dockEl.hidden && activeDockTerm) {
+            if ($('#dockDrillBanner')) {
+              $('#dockDrillBanner').hidden = false;
+              $('#dockDrillTitle').textContent = drillObj.title;
+              $('#dockDrillDesc').textContent = drillObj.desc;
+              updateLabSteps(activeDockTerm.shell(), activeDockTerm.history());
+            }
+            switchDockTab('term');
+            activeDockTerm.focus();
+          } else {
+            var mt = $('#panelLab .mini-term');
+            if (mt) mt.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (activeLabTerm) activeLabTerm.focus();
+          }
+        };
+      }
     });
 
     // Xử lý chuyển Tab
@@ -810,6 +1083,12 @@
     var key = '#' + hash;
     renderSidebar(parts[0] === 'lesson' ? '#/lesson/' + parts[1] : (parts[0] === 'practice' ? '#/practice' : (parts[0] === 'reading' ? '#/reading' : (parts[0] === 'problems' ? '#/problems' : key))));
     var p = parts[0];
+    if (dockEl && layoutRoot) {
+      var showDock = (p === 'lesson' && !!lessonById(parts[1]));
+      dockEl.hidden = !showDock;
+      layoutRoot.classList.toggle('has-dock', showDock);
+      if (!showDock) dockEl.innerHTML = '';
+    }
     if (!p) pageHome();
     else if (p === 'search') pageSearch();
     else if (p === 'lesson') pageLesson(parts[1]);

@@ -87,6 +87,11 @@ t('nmcli & firewall-cmd', (r('nmcli device status').out.includes('eth0') && r('f
 t('gcc hello.c & ./hello args', (r('cd ~/code'), r('file hello.c').out.includes('C source') && r('gcc -Wall hello.c -o hello').code === 0 && r('./hello').out.includes('Xin chao Linux C!') && r('./hello Minh').out.includes('Xin chao Minh!')));
 t('gcc missing -pthread fails cleanly', r('gcc -Wall thread_demo.c -o td_bad').err.includes('undefined reference to `pthread_create\''));
 t('gcc -pthread thread_demo & make', (r('gcc -Wall -pthread thread_demo.c -o thread_demo').code === 0 && r('./thread_demo').out.includes('200000') && r('file thread_demo').out.includes('ELF 64-bit') && r('make clean').code === 0 && !s.exists('/home/hocvien/code/thread_demo') && r('make').code === 0 && s.exists('/home/hocvien/code/thread_demo') && r('gdb ./hello').out.includes('Reading symbols')));
+// New v5 Smart Diagnosis tests
+t('diagnose bash var spacing', Shell.diagnose('ten = "An"', s.run('ten = "An"')).fix === 'ten="An"');
+t('diagnose gcc missing -pthread', Shell.diagnose('gcc thread_demo.c -o td', s.run('gcc thread_demo.c -o td')).fix.includes('-pthread'));
+t('diagnose cp missing -r', (r('cd ~'), Shell.diagnose('cp Documents b', s.run('cp Documents b')).fix.includes('cp -r')));
+t('diagnose windows command ipconfig', Shell.diagnose('ipconfig', s.run('ipconfig')).fix === 'ip a');
 LOG(fails ? fails + ' FAILED' : 'ALL PASSED');
 }catch(e){LOG('EXCEPTION',e.stack);}
 </script>

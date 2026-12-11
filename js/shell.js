@@ -1578,6 +1578,130 @@
     return { prefix: line.slice(0, line.length - pre.length), pre: pre, cands: cands.sort() };
   };
 
+  // Soi lỗi thông minh cho người mới học Linux (phân tích lệnh + đầu ra/lỗi)
+  Shell.diagnose = function (cmd, res) {
+    cmd = String(cmd || '').trim();
+    var err = (res && res.err) ? String(res.err) : '';
+    var code = res && res.code != null ? res.code : (err ? 1 : 0);
+    if (!cmd) {
+      return { ok: true, title: 'Chưa có câu lệnh nào bị lỗi', why: 'Hãy gõ một câu lệnh vào Terminal (ví dụ: pwd, ls -la, gcc -Wall ...). Khi gặp thông báo đỏ, hệ thống sẽ tự phân tích lý do ở đây.', fix: '', tip: 'Bạn có thể dùng thanh phím tắt nhanh phía trên khung Terminal để chèn ký tự |, &&, ||, 2>/dev/null hoặc -pthread.' };
+    }
+    if (!err && code === 0) {
+      return { ok: true, title: 'Lệnh chạy thành công (Mã thoát $? = 0)', why: 'Cú pháp hợp lệ, đủ quyền hạn và thực thi hoàn tất không lỗi.', fix: cmd, tip: 'Thử bấm "Kiểm tra tiến độ" hoặc chọn bài tập tiếp theo!' };
+    }
+    var assignMatch = /^([A-Za-z_][A-Za-z0-9_]*)\s+=\s*(.*)$/.exec(cmd);
+    if (assignMatch && /command not found/i.test(err)) {
+      return {
+        ok: false,
+        title: 'Lỗi đặt khoảng trắng quanh dấu "=" khi gán biến Bash',
+        why: 'Trong Bash Shell, gán biến tuyệt đối KHÔNG được có dấu cách trước hoặc sau dấu "=". Khi bạn viết "' + assignMatch[1] + ' = ...", Bash tưởng "' + assignMatch[1] + '" là tên câu lệnh cần chạy.',
+        fix: assignMatch[1] + '=' + assignMatch[2],
+        tip: 'Viết liền không khoảng trắng quanh dấu "=" (nếu giá trị có khoảng trắng bên trong mới bọc dấu nháy kép "").'
+      };
+    }
+    if (/undefined reference to [`']pthread_create/i.test(err)) {
+      return {
+        ok: false,
+        title: 'Thiếu cờ -pthread khi liên kết chương trình C đa tuyến',
+        why: 'Hàm pthread_create() và pthread_mutex_* nằm trong thư viện POSIX Threads. Trình liên kết (ld) sẽ báo lỗi nếu bạn gọi gcc mà quên cờ -pthread.',
+        fix: cmd.replace(/\bgcc\b/, 'gcc -pthread'),
+        tip: 'Luôn thêm -pthread khi biên dịch bất kỳ mã nguồn C nào có #include <pthread.h>.'
+      };
+    }
+    if (/Permission denied/i.test(err)) {
+      var target = (/[':]\s*([^\s:']+)/.exec(err) || ['', 'file'])[1];
+      if (/^\.\//.test(cmd) || /\bchmod\b/.test(cmd) === false && /\.sh\b/.test(cmd)) {
+        return {
+          ok: false,
+          title: 'Tệp chưa có quyền thực thi (+x) hoặc thiếu quyền truy cập',
+          why: 'Tệp văn bản mới tạo thường có quyền 644 (chưa có bit x để chạy trực tiếp bằng ./). Hoặc thư mục cha đang bị khóa quyền x (000).',
+          fix: /^\.\//.test(cmd) ? ('chmod +x ' + cmd.slice(2).split(/\s+/)[0] + ' && ' + cmd) : ('chmod 700 ' + target),
+          tip: 'Kiểm tra quyền thực tế bằng lệnh "ls -l" (hoặc "ls -ld thu_muc") để biết thiếu r, w hay x.'
+        };
+      }
+      if (/\bsystemctl\b|\bchown\b|\bfirewall-cmd\b/.test(cmd) && !/^\s*sudo\b/.test(cmd)) {
+        return {
+          ok: false,
+          title: 'Thiếu quyền quản trị (sudo) khi thay đổi hệ thống',
+          why: 'Thao tác bật/tắt dịch vụ, đổi chủ sở hữu hoặc mở cổng tường lửa ảnh hưởng tới toàn hệ thống nên tài khoản thường bị chặn.',
+          fix: 'sudo ' + cmd,
+          tip: 'Thêm từ khóa "sudo " vào trước câu lệnh cần quyền siêu quản trị.'
+        };
+      }
+      return {
+        ok: false,
+        title: 'Lỗi từ chối truy cập (Permission denied)',
+        why: 'Tệp không có quyền đọc (r) / ghi (w), hoặc thư mục bạn muốn bước vào (cd) bị mất quyền thực thi (x).',
+        fix: 'ls -ld ' + target + ' && chmod 700 ' + target,
+        tip: 'Với thư mục, bit "x" là quyền đi vào/đi xuyên qua; với file, "r" là đọc và "w" là sửa.'
+      };
+    }
+    if (/Operation not permitted|Authorization failed/i.test(err)) {
+      return {
+        ok: false,
+        title: 'Yêu cầu quyền siêu quản trị (root / sudo)',
+        why: 'Lệnh này (như chown đổi chủ hay firewall-cmd sửa luật) không cho phép người dùng thường tự ý chạy.',
+        fix: /^\s*sudo\b/.test(cmd) ? cmd : ('sudo ' + cmd),
+        tip: 'Đặt "sudo " ở đầu lệnh.'
+      };
+    }
+    if (/-r not specified|Is a directory|Directory not empty/i.test(err)) {
+      var isCp = /^\s*cp\b/.test(cmd), isRm = /^\s*(rm|rmdir)\b/.test(cmd);
+      return {
+        ok: false,
+        title: isRm ? 'Thư mục không rỗng hoặc thiếu tùy chọn đệ quy -r' : 'Thiếu tùy chọn đệ quy -r khi thao tác với thư mục',
+        why: isCp ? 'Mặc định cp chỉ sao chép file đơn lẻ; muốn chép cả thư mục và nội dung bên trong phải thêm -r.' : 'Lệnh rmdir chỉ xóa được thư mục rỗng hoàn toàn, còn rm mặc định không xóa thư mục nếu thiếu -r.',
+        fix: isCp ? cmd.replace(/\bcp\b/, 'cp -r') : cmd.replace(/\b(rmdir|rm)\b/, 'rm -r'),
+        tip: 'Dùng -r (recursive) để đi xuyên vào toàn bộ thư mục con. Cẩn thận kiểm tra tên trước khi chạy rm -r!'
+      };
+    }
+    if (/No such file or directory/i.test(err)) {
+      return {
+        ok: false,
+        title: 'Không tìm thấy file hoặc thư mục (No such file or directory)',
+        why: 'Linux phân biệt chữ HOA/thường tuyệt đối (BaoCao.txt ≠ baocao.txt) và đường dẫn tương đối phụ thuộc vào thư mục bạn đang đứng.',
+        fix: 'pwd && ls -la',
+        tip: 'Gõ "pwd" xem mình đang đứng ở đâu, "ls -la" xem đúng tên tệp (kể cả viết hoa hay file ẩn), và dùng phím Tab tự điền để không gõ nhầm chính tả.'
+      };
+    }
+    if (/command not found/i.test(err)) {
+      var first = cmd.split(/\s+/)[0].toLowerCase();
+      var winMap = { ipconfig: 'ip a', cls: 'clear', dir: 'ls -la', del: 'rm', copy: 'cp', move: 'mv', rename: 'mv', ifconfig: 'ip a', tracert: 'ping -c 4 8.8.8.8' };
+      if (winMap[first]) {
+        return {
+          ok: false,
+          title: 'Bạn đang dùng tên lệnh của Windows / hệ thống cũ',
+          why: 'Trong Linux hiện đại (CentOS/Rocky/Ubuntu), lệnh "' + first + '" không tồn tại hoặc đã được thay thế.',
+          fix: winMap[first],
+          tip: 'Mẹo: bấm Tab hoặc mở trang Tra cứu lệnh nhanh nếu quên tên lệnh Linux tương ứng.'
+        };
+      }
+      return {
+        ok: false,
+        title: 'Không nhận diện được tên lệnh "' + first + '"',
+        why: 'Có thể bạn gõ sai chính tả tên lệnh, dính dấu tiếng Việt, hoặc thiếu khoảng trắng tách lệnh và đối số (ví dụ viết liền "ls-l" thay vì "ls -l").',
+        fix: 'help',
+        tip: 'Gõ vài chữ đầu rồi bấm Tab để Shell tự gợi ý đúng tên lệnh.'
+      };
+    }
+    if (/matching quote|syntax error/i.test(err)) {
+      return {
+        ok: false,
+        title: 'Lỗi cú pháp hoặc quên đóng dấu nháy / ngoặc',
+        why: 'Dấu nháy đơn \' hoặc nháy kép " mở ra mà chưa đóng, hoặc dùng toán tử | / > ở cuối dòng mà thiếu lệnh/file kế tiếp.',
+        fix: '',
+        tip: 'Kiểm tra lại từng cặp nháy "..." và \'...\' trên dòng lệnh trước khi Enter.'
+      };
+    }
+    return {
+      ok: false,
+      title: 'Lệnh trả về cảnh báo / lỗi (Mã thoát ' + code + ')',
+      why: err.trim(),
+      fix: '',
+      tip: 'Đọc kỹ phần chữ đỏ trong Terminal, kiểm tra lại đường dẫn bằng pwd/ls và thử gõ "man <tên_lệnh>" để xem đúng cú pháp.'
+    };
+  };
+
   if (typeof module !== 'undefined' && module.exports) module.exports = Shell;
   else root.Shell = Shell;
 })(typeof window !== 'undefined' ? window : globalThis);

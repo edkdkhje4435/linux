@@ -1,10 +1,86 @@
 /* Nội dung bài học. Cấu trúc tham khảo từ giáo trình "Hệ điều hành Linux (CentOS)"
  * https://thayduy.github.io/he-dieu-hanh-linux/ — nội dung dưới đây được viết lại bằng lời riêng.
  * Bạn là chủ sở hữu: cứ sửa/thêm bài ngay trong file này. */
+(function () {
+  var SVG_LINUX_ARCH_TREE = '<div class="diagram-wrap"><svg viewBox="0 0 640 165" class="diagram-svg" aria-label="4 tầng kiến trúc Linux và cây thư mục gốc">' +
+    '<rect x="10" y="10" width="275" height="32" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>' +
+    '<text x="147" y="30" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">4. Ứng dụng &amp; Shell (bash, gcc, nginx)</text>' +
+    '<rect x="10" y="50" width="275" height="30" rx="6" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.5"/>' +
+    '<text x="147" y="69" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">3. Thư viện chuẩn C (glibc / Syscall)</text>' +
+    '<rect x="10" y="88" width="275" height="32" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>' +
+    '<text x="147" y="108" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">2. Linux Kernel (Process, RAM, VFS, Net)</text>' +
+    '<rect x="10" y="128" width="275" height="28" rx="6" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/>' +
+    '<text x="147" y="146" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">1. Phần cứng (CPU, RAM, Ổ đĩa, Mạng)</text>' +
+    '<line x1="295" y1="15" x2="295" y2="152" stroke="#94a3b8" stroke-dasharray="4 3"/>' +
+    '<rect x="315" y="14" width="315" height="140" rx="8" fill="#0f172a" stroke="#334155"/>' +
+    '<text x="472" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#38bdf8">Cây thư mục chuẩn bắt đầu từ gốc /</text>' +
+    '<text x="332" y="60" font-size="11.5" font-family="monospace" fill="#f8fafc">/ (Gốc) ──┬── /home/hocvien (~)  Nhà người dùng</text>' +
+    '<text x="332" y="82" font-size="11.5" font-family="monospace" fill="#cbd5e1">          ├── /etc/              Cấu hình (.conf)</text>' +
+    '<text x="332" y="104" font-size="11.5" font-family="monospace" fill="#cbd5e1">          ├── /var/log/          Nhật ký hệ thống</text>' +
+    '<text x="332" y="126" font-size="11.5" font-family="monospace" fill="#cbd5e1">          ├── /usr/bin/          Chương trình cài đặt</text>' +
+    '<text x="332" y="146" font-size="11.5" font-family="monospace" fill="#86efac">          └── /tmp/              File tạm dùng chung</text>' +
+    '</svg><div class="diagram-cap">Sơ đồ 1: 4 tầng vận hành từ Phần cứng tới Shell và bản đồ 5 nhánh cốt lõi dưới gốc /</div></div>';
+
+  var SVG_PIPE_STREAMS = '<div class="diagram-wrap"><svg viewBox="0 0 640 135" class="diagram-svg" aria-label="Sơ đồ 3 luồng chuẩn stdin stdout stderr và Pipe">' +
+    '<rect x="10" y="48" width="115" height="42" rx="7" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>' +
+    '<text x="67" y="66" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">0: stdin</text>' +
+    '<text x="67" y="81" text-anchor="middle" font-size="10.5" fill="#334155">(Bàn phím / &lt;)</text>' +
+    '<line x1="125" y1="69" x2="170" y2="69" stroke="#0284c7" stroke-width="2"/>' +
+    '<polygon points="170,64 179,69 170,74" fill="#0284c7"/>' +
+    '<rect x="180" y="42" width="145" height="54" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>' +
+    '<text x="252" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#38bdf8">Câu lệnh Linux</text>' +
+    '<text x="252" y="83" text-anchor="middle" font-size="10.5" fill="#cbd5e1">vd: grep, find, ls</text>' +
+    '<line x1="325" y1="54" x2="395" y2="34" stroke="#16a34a" stroke-width="2"/>' +
+    '<polygon points="393,29 403,32 396,39" fill="#16a34a"/>' +
+    '<rect x="405" y="10" width="225" height="48" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>' +
+    '<text x="517" y="30" text-anchor="middle" font-size="11.5" font-weight="700" fill="#14532d">1: stdout (Kết quả đúng)</text>' +
+    '<text x="517" y="47" text-anchor="middle" font-size="10.5" fill="#166534">&gt; ghi đè | &gt;&gt; nối thêm | | sang lệnh sau</text>' +
+    '<line x1="325" y1="84" x2="395" y2="102" stroke="#dc2626" stroke-width="2"/>' +
+    '<polygon points="396,97 403,104 393,107" fill="#dc2626"/>' +
+    '<rect x="405" y="78" width="225" height="48" rx="7" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>' +
+    '<text x="517" y="98" text-anchor="middle" font-size="11.5" font-weight="700" fill="#7f1d1d">2: stderr (Thông báo lỗi)</text>' +
+    '<text x="517" y="115" text-anchor="middle" font-size="10.5" fill="#991b1b">2&gt;/dev/null ẩn lỗi | 2&gt;&amp;1 gộp vào stdout</text>' +
+    '</svg><div class="diagram-cap">Sơ đồ 2: Phân tách 3 luồng chuẩn 0 (stdin), 1 (stdout), 2 (stderr) trong mọi lệnh Linux</div></div>';
+
+  var SVG_PERM_BREAKDOWN = '<div class="diagram-wrap"><svg viewBox="0 0 640 130" class="diagram-svg" aria-label="Sơ đồ giải phẫu chuỗi quyền 10 ký tự ls -l">' +
+    '<rect x="14" y="18" width="50" height="40" rx="6" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/>' +
+    '<text x="39" y="43" text-anchor="middle" font-size="16" font-weight="700" font-family="monospace" fill="#0f172a">-</text>' +
+    '<text x="39" y="76" text-anchor="middle" font-size="10.5" font-weight="700" fill="#475569">Loại</text>' +
+    '<text x="39" y="92" text-anchor="middle" font-size="10" fill="#64748b">- / d / l</text>' +
+    '<rect x="78" y="18" width="160" height="40" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>' +
+    '<text x="158" y="43" text-anchor="middle" font-size="16" font-weight="700" font-family="monospace" fill="#14532d">r w x (7)</text>' +
+    '<text x="158" y="76" text-anchor="middle" font-size="11" font-weight="700" fill="#15803d">User (u) – Chủ file</text>' +
+    '<text x="158" y="92" text-anchor="middle" font-size="10" fill="#166534">r=4 + w=2 + x=1 = 7</text>' +
+    '<rect x="252" y="18" width="160" height="40" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>' +
+    '<text x="332" y="43" text-anchor="middle" font-size="16" font-weight="700" font-family="monospace" fill="#1e3a8a">r - x (5)</text>' +
+    '<text x="332" y="76" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4ed8">Group (g) – Nhóm</text>' +
+    '<text x="332" y="92" text-anchor="middle" font-size="10" fill="#1e40af">r=4 + -=0 + x=1 = 5</text>' +
+    '<rect x="426" y="18" width="198" height="40" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>' +
+    '<text x="525" y="43" text-anchor="middle" font-size="16" font-weight="700" font-family="monospace" fill="#78350f">r - - (4)</text>' +
+    '<text x="525" y="76" text-anchor="middle" font-size="11" font-weight="700" fill="#b45309">Others (o) – Người khác</text>' +
+    '<text x="525" y="92" text-anchor="middle" font-size="10" fill="#92400e">r=4 + -=0 + -=0 = 4</text>' +
+    '<text x="320" y="118" text-anchor="middle" font-size="11" font-weight="600" fill="#0284c7">Gộp số: chmod 754 file | Quyền đặc biệt đứng đầu: SUID=4, SGID=2, Sticky=1 (vd: 1777)</text>' +
+    '</svg><div class="diagram-cap">Sơ đồ 3: Giải phẫu 10 ký tự phân quyền trong ls -l và quy đổi bát phân 4-2-1</div></div>';
+
+  var SVG_GCC_MUTEX = '<div class="diagram-wrap"><svg viewBox="0 0 640 140" class="diagram-svg" aria-label="4 bước biên dịch gcc và Mutex bảo vệ biến dùng chung">' +
+    '<rect x="10" y="12" width="115" height="36" rx="6" fill="#e0f2fe" stroke="#0284c7"/><text x="67" y="34" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">1. -E (.c → .i)</text>' +
+    '<text x="137" y="34" font-size="13" fill="#64748b">→</text>' +
+    '<rect x="150" y="12" width="120" height="36" rx="6" fill="#eef2ff" stroke="#4f46e5"/><text x="210" y="34" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">2. -S (.i → .s)</text>' +
+    '<text x="282" y="34" font-size="13" fill="#64748b">→</text>' +
+    '<rect x="295" y="12" width="125" height="36" rx="6" fill="#fef3c7" stroke="#d97706"/><text x="357" y="34" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">3. -c (.s → .o)</text>' +
+    '<text x="432" y="34" font-size="13" fill="#64748b">→</text>' +
+    '<rect x="445" y="12" width="185" height="36" rx="6" fill="#dcfce7" stroke="#16a34a"/><text x="537" y="34" text-anchor="middle" font-size="11" font-weight="700" fill="#14532d">4. Link (-pthread) → ELF</text>' +
+    '<rect x="25" y="68" width="145" height="54" rx="7" fill="#0f172a" stroke="#38bdf8"/><text x="97" y="91" text-anchor="middle" font-size="11.5" font-weight="700" fill="#38bdf8">Thread 1</text><text x="97" y="108" text-anchor="middle" font-size="10" fill="#cbd5e1">lock() → dem++ → unlock()</text>' +
+    '<rect x="245" y="68" width="150" height="54" rx="7" fill="#fee2e2" stroke="#dc2626" stroke-width="1.8"/><text x="320" y="90" text-anchor="middle" font-size="11.5" font-weight="700" fill="#7f1d1d">🔒 Mutex (Chìa khóa)</text><text x="320" y="108" text-anchor="middle" font-size="10.5" fill="#991b1b">Biến chung: dem = 200000</text>' +
+    '<rect x="470" y="68" width="145" height="54" rx="7" fill="#0f172a" stroke="#38bdf8"/><text x="542" y="91" text-anchor="middle" font-size="11.5" font-weight="700" fill="#38bdf8">Thread 2</text><text x="542" y="108" text-anchor="middle" font-size="10" fill="#cbd5e1">đợi tới lượt → dem++</text>' +
+    '<line x1="170" y1="95" x2="245" y2="95" stroke="#16a34a" stroke-width="2"/><line x1="395" y1="95" x2="470" y2="95" stroke="#f59e0b" stroke-width="2" stroke-dasharray="4 3"/>' +
+    '</svg><div class="diagram-cap">Sơ đồ 4: Chuỗi biên dịch gcc 4 bước (trên) &amp; Mutex ngăn Race Condition giữa 2 luồng (dưới)</div></div>';
+
 window.LESSONS = [
   {
     id: 'gioi-thieu', title: 'Linux là gì? Vì sao nên học?', minutes: 15, level: 'Nhập môn', src: 'Chương 1',
     summary: 'Hiểu Linux, kernel, distro, mã nguồn mở, cây thư mục / và cách chuẩn bị máy thực hành an toàn.',
+    analogy: 'Hãy tưởng tượng máy tính như một chiếc ô tô: <b>Linux Kernel</b> là khối động cơ giấu dưới nắp ca-pô điều khiển bánh xe (CPU, RAM, ổ đĩa), còn <b>Ubuntu hay CentOS/Rocky</b> là chiếc xe hoàn chỉnh có vô-lăng và bảng điều khiển để bạn ngồi vào lái mỗi ngày.',
     body: `
 <h3>1. Linux thực chất là gì? (Phân biệt Kernel và Distro)</h3>
 <p>Nhiều người gọi chung hệ điều hành là "Linux", nhưng chính xác thì:</p>
@@ -42,6 +118,7 @@ window.LESSONS = [
 ├── bin/, sbin/   ← Chứa các câu lệnh thiết yếu nhất (ls, cp, cat, mkdir...)
 ├── tmp/          ← Thư mục nháp (chứa file tạm, thường tự xóa khi khởi động lại máy)
 └── root/         ← Nhà riêng của siêu quản trị viên root (khác với gốc / nhé!)</code></pre>
+` + SVG_LINUX_ARCH_TREE + `
 
 <h3>5. Chuẩn bị môi trường thực hành an toàn</h3>
 <ol>
@@ -71,6 +148,53 @@ window.LESSONS = [
         { cmd: 'ls /var/log', label: 'Xem nơi chứa các file nhật ký (log) của hệ thống.', check: function (sh, h) { return h.some(function (x) { return /\bls\b.*\/var\/log/.test(x); }); } }
       ]
     },
+    drills: [
+      {
+        id: 'd1_easy', diff: 'easy', title: 'Bài 1.1: Khám phá thư mục gốc / và thông tin Kernel',
+        desc: 'Liệt kê các thư mục cấp cao nhất ngay dưới / và kiểm tra tên nhân (Kernel) đang chạy bằng lệnh uname -a.',
+        hints: [
+          { title: 'Hướng 1 (Chạy lần lượt từng lệnh)', body: 'Liệt kê gốc bằng lệnh <code>ls</code> kèm đối số <code>/</code>, sau đó gõ lệnh xem thông tin hệ thống kèm cờ hiển thị tất cả <code>-a</code>.' },
+          { title: 'Hướng 2 (Ghép nối một dòng bằng &&)', body: 'Dùng toán tử <code>&&</code> để chạy nối hai lệnh định vị gốc và kiểm tra kernel trên cùng một dòng Enter.' }
+        ],
+        answer: 'ls / && uname -a',
+        expectedOut: 'etc  home  tmp  var\nLinux linux-lab 6.1.0 #1 SMP x86_64 GNU/Linux',
+        explain: [
+          '<code>ls /</code> liệt kê toàn bộ cây thư mục cấp 1 tính từ gốc hệ thống (khác với <code>ls</code> không đối số chỉ xem thư mục nhà).',
+          '<code>uname -a</code> (<i>all</i>) in đầy đủ tên nhân Linux, hostname, phiên bản kernel <code>6.1.0</code> và kiến trúc CPU <code>x86_64</code>.'
+        ],
+        check: function (sh, h) { return h.some(function (x) { return /\bls\b.*\//.test(x); }) && h.some(function (x) { return /\buname\b/.test(x); }); }
+      },
+      {
+        id: 'd1_exam', diff: 'exam', title: 'Bài 1.2: Đọc nhanh cấu hình mạng & tên máy trong /etc',
+        desc: 'Mở xem đồng thời nội dung tệp /etc/hostname và /etc/hosts (cấu hình tên máy & ánh xạ IP cục bộ).',
+        hints: [
+          { title: 'Hướng 1 (Truyền nhiều đối số cho một lệnh cat)', body: 'Lệnh <code>cat</code> cho phép nối liên tiếp nhiều đường dẫn file cách nhau bằng dấu cách trong một lần gọi.' },
+          { title: 'Hướng 2 (Đọc tách từng file)', body: 'Kiểm tra từng file cấu hình trong <code>/etc</code> bằng 2 lệnh <code>cat</code> riêng biệt.' }
+        ],
+        answer: 'cat /etc/hostname /etc/hosts',
+        expectedOut: 'linux-lab\n127.0.0.1   localhost\n192.168.1.50 linux-lab',
+        explain: [
+          'Đường dẫn bắt đầu bằng <code>/etc/...</code> là đường dẫn tuyệt đối nên chạy đúng bất kể bạn đang đứng ở thư mục nào.',
+          '<code>/etc/hostname</code> lưu tên định danh máy, còn <code>/etc/hosts</code> ánh xạ tĩnh địa chỉ IP với tên máy trước khi cần hỏi DNS.'
+        ],
+        check: function (sh, h) { return h.some(function (x) { return /hostname/.test(x); }) && h.some(function (x) { return /hosts/.test(x); }); }
+      },
+      {
+        id: 'd1_hard', diff: 'hard', title: 'Bài 1.3: Điều tra nhật ký hệ thống & danh bạ tài khoản',
+        desc: 'Xem chi tiết các file log nằm trong /var/log bằng ls -l và đọc 5 dòng đầu của file /etc/passwd.',
+        hints: [
+          { title: 'Hướng 1 (Kiểm tra log + giới hạn dòng đọc)', body: 'Truyền cờ định dạng dài vào <code>ls</code> cho đường dẫn <code>/var/log</code>, sau đó dùng lệnh cắt phần đầu file với <code>-n 5</code>.' },
+          { title: 'Hướng 2 (Dùng cat kết hợp pipe)', body: 'Sau khi <code>ls -l /var/log</code>, có thể dùng <code>cat /etc/passwd | head -n 5</code> thay cho đọc trực tiếp.' }
+        ],
+        answer: 'ls -l /var/log && head -n 5 /etc/passwd',
+        expectedOut: 'total 12\n-rw-r--r-- 1 hocvien hocvien ... messages\nroot:x:0:0:root:/root:/bin/bash\n...',
+        explain: [
+          '<code>ls -l /var/log</code> cho biết kích thước và thời gian sửa đổi của các tệp nhật ký lỗi hệ thống (<code>messages</code>, <code>secure.log</code>).',
+          '<code>head -n 5 /etc/passwd</code> chỉ lấy 5 dòng đầu giúp xem nhanh cấu trúc danh bạ tài khoản mà không làm trôi màn hình.'
+        ],
+        check: function (sh, h) { return h.some(function (x) { return /ls\s+.*-.*l.*\/var\/log/.test(x); }) && h.some(function (x) { return /\/etc\/passwd/.test(x); }); }
+      }
+    ],
     quiz: [
       { q: 'Thành phần nào chính xác là "Linux" theo nghĩa hẹp kỹ thuật?', o: ['Toàn bộ hệ điều hành gồm giao diện và phần mềm văn phòng', 'Kernel (nhân hệ điều hành) quản lý phần cứng', 'Trình duyệt web mã nguồn mở', 'Một ngôn ngữ lập trình'], a: 1, why: 'Linux chính xác là Kernel (nhân); khi ghép Kernel với bộ công cụ GNU, shell, trình quản lý gói... ta mới có một bản phân phối (Distro) như Ubuntu hay Rocky Linux.' },
       { q: 'Trên Linux, hai tên file "BaoCao.txt" và "baocao.txt" trong cùng một thư mục được hiểu là:', o: ['Cùng một file (ghi đè lên nhau)', 'Hai file hoàn toàn khác nhau', 'Tên không hợp lệ trên Linux', 'Chỉ khác nhau khi chạy trên máy chủ'], a: 1, why: 'Khác với Windows, hệ thống tập tin của Linux phân biệt chữ HOA và chữ thường tuyệt đối.' },
@@ -88,6 +212,7 @@ window.LESSONS = [
   {
     id: 'terminal', title: 'Terminal & cấu trúc một dòng lệnh', minutes: 20, level: 'Nhập môn', src: 'Chương 2 (2.0)',
     summary: 'Đọc dấu nhắc prompt, hiểu rõ tùy chọn (-l, -a) thay đổi kết quả thế nào, ví dụ thực tế phím Tab, ↑/↓, Ctrl+C.',
+    analogy: 'Coi <b>Terminal</b> như cái loa và bàn phím, còn <b>Shell (bash)</b> như người phiên dịch thông minh đứng giữa: câu lệnh theo đúng cú pháp <code>Động_từ (Lệnh) + Trạng_từ (-l, -a) + Tân_ngữ (tên file)</code>.',
     body: `
 <h3>1. Phân biệt Terminal, Shell và Lệnh</h3>
 <ul>
@@ -192,6 +317,53 @@ type cd         # Kiểm tra cd là lệnh nội bộ (builtin) hay file thực 
         { cmd: 'man cp', label: 'Mở sổ tay tra cứu nhanh của một lệnh (hoặc thử ls --help, type cd).', check: function (sh, h) { return h.some(function (x) { return /\b(man\s+\S+|\S+\s+--help|type\s+\S+)/.test(x); }); } }
       ]
     },
+    drills: [
+      {
+        id: 'd2_easy', diff: 'easy', title: 'Bài 2.1: Xem chi tiết cả file ẩn trong thư mục nhà',
+        desc: 'Dùng lệnh ls với 2 cờ kết hợp để vừa hiển thị chi tiết từng dòng vừa lộ các file ẩn bắt đầu bằng dấu chấm.',
+        hints: [
+          { title: 'Hướng 1 (Gộp 2 chữ cái cờ vào 1 dấu gạch ngang)', body: 'Kết hợp <code>-l</code> (chi tiết) và <code>-a</code> (tất cả kể cả file ẩn) thành một tùy chọn gộp.' },
+          { title: 'Hướng 2 (Tách riêng hai cờ hoặc đổi thứ tự)', body: 'Trong Unix/Linux bạn có thể viết tách <code>ls -l -a</code> hoặc đảo vị trí <code>ls -al</code> đều cho kết quả giống nhau.' }
+        ],
+        answer: 'ls -la',
+        expectedOut: 'drwxr-xr-x 1 hocvien hocvien 4096 Nov  2 12:00 .\n-rw-r--r-- 1 hocvien hocvien    5 Nov  2 12:00 .cauhinh\n...',
+        explain: [
+          'Cờ <code>-a</code> (<i>all</i>) ép <code>ls</code> hiển thị thêm các file cấu hình ẩn như <code>.cauhinh</code>, dấu <code>.</code> và <code>..</code>.',
+          'Gộp cờ đơn chữ cái (<code>-l</code> + <code>-a</code> → <code>-la</code>) giúp gõ nhanh hơn mà ý nghĩa hoàn toàn không đổi.'
+        ],
+        check: function (sh, h) { return h.some(function (x) { return /\bls\b.*-.*(la|al)/.test(x) || (/\bls\b/.test(x) && /-l/.test(x) && /-a/.test(x)); }); }
+      },
+      {
+        id: 'd2_exam', diff: 'exam', title: 'Bài 2.2: Phân biệt lệnh nội bộ vs file ngoài & Tự tra cứu man',
+        desc: 'Kiểm tra lệnh "cd" thuộc loại nào bằng type, sau đó mở sổ tay man của lệnh grep.',
+        hints: [
+          { title: 'Hướng 1 (Dùng type và man)', body: 'Chạy <code>type cd</code> để xem shell giải thích nguồn gốc lệnh <code>cd</code>, rồi gõ <code>man grep</code> để xem hướng dẫn sử dụng.' },
+          { title: 'Hướng 2 (Dùng --help thay cho man)', body: 'Gõ <code>grep --help</code> trên mọi hệ thống Linux đều mở ra bảng tóm tắt tùy chọn tương tự.' }
+        ],
+        answer: 'type cd && man grep',
+        expectedOut: 'cd is a shell builtin\nGREP(1)\nMÔ TẢ ...',
+        explain: [
+          '<code>type cd</code> báo <code>shell builtin</code> nghĩa là <code>cd</code> nằm sẵn bên trong chương trình <code>bash</code> để thay đổi thư mục cho chính shell.',
+          '<code>man &lt;lệnh&gt;</code> là kỹ năng tự học quan trọng nhất để tra ý nghĩa các cờ lạ mà không cần nhớ vẹt.'
+        ],
+        check: function (sh, h) { return h.some(function (x) { return /\btype\s+cd/.test(x); }) && h.some(function (x) { return /\b(man\s+grep|grep\s+--help)/.test(x); }); }
+      },
+      {
+        id: 'd2_hard', diff: 'hard', title: 'Bài 2.3: Kích hoạt lỗi & dùng dấu nhắc, history kiểm tra lại',
+        desc: 'Kiểm tra danh tính bằng whoami, xem nhật sử lệnh vừa gõ bằng history và thử lệnh date +%Y để xem năm.',
+        hints: [
+          { title: 'Hướng 1 (Kiểm tra bộ 3 thông tin phiên)', body: 'Chạy lần lượt <code>whoami</code>, <code>date +%Y</code> và <code>history</code>.' },
+          { title: 'Hướng 2 (Kết hợp nháy kép cùng $(...))', body: 'Thử chạy <code>echo "$(whoami)-$(date +%Y)"</code> sau đó xem lại qua <code>history</code>.' }
+        ],
+        answer: 'whoami && date +%Y && history',
+        expectedOut: 'hocvien\n2026\n   1  whoami && date +%Y && history',
+        explain: [
+          '<code>date +%Y</code> truyền đối số định dạng <code>+%Y</code> để trích riêng năm 4 chữ số (rất hay dùng khi đặt tên file backup theo ngày).',
+          '<code>history</code> liệt kê toàn bộ các câu lệnh bạn đã gõ trong phiên để tái sử dụng hoặc rà lại thao tác trước khi gặp lỗi.'
+        ],
+        check: function (sh, h) { return h.some(function (x) { return /\bhistory\b/.test(x); }) && h.some(function (x) { return /\bdate\b/.test(x); }); }
+      }
+    ],
     quiz: [
       { q: 'Trong câu lệnh "ls -la /etc", thành phần nào là TÙY CHỌN (Option / Flag) và thành phần nào là ĐỐI SỐ (Argument)?', o: ['"ls" là tùy chọn, "-la" là đối số', '"-la" là tùy chọn (thay đổi chế độ hiển thị), còn "/etc" là đối số (thư mục cần liệt kê)', '"/etc" là tùy chọn, "-la" là tên lệnh', 'Cả "-la" và "/etc" đều là tên lệnh'], a: 1, why: 'Tùy chọn bắt đầu bằng dấu gạch ngang (-la) để đổi chế độ chạy của lệnh ls; còn /etc là đối số chỉ định đối tượng mà lệnh ls cần liệt kê.' },
       { q: 'Khi bạn gõ "ls -l" thay vì chỉ gõ "ls", tùy chọn "-l" (long) thay đổi kết quả như thế nào?', o: ['Xóa toàn bộ các file trong thư mục', 'Chỉ hiện các file ẩn bắt đầu bằng dấu chấm', 'Hiển thị dạng danh sách chi tiết từng dòng (gồm quyền hạn, chủ sở hữu, dung lượng, ngày giờ)', 'Sắp xếp các file theo thứ tự ngẫu nhiên'], a: 2, why: '-l là viết tắt của "long format" (định dạng dài/chi tiết), giúp hiển thị đầy đủ quyền hạn (rwx), chủ sở hữu, kích thước và thời gian sửa đổi của từng mục.' },
@@ -207,6 +379,7 @@ type cd         # Kiểm tra cd là lệnh nội bộ (builtin) hay file thực 
   {
     id: 'thu-muc', title: 'Cây thư mục & di chuyển (pwd, ls, cd)', minutes: 20, level: 'Cơ bản', src: 'Chương 2',
     summary: 'Đường dẫn tuyệt đối/tương đối, các lệnh định vị pwd, ls, cd và thực hành điều hướng.',
+    analogy: 'Di chuyển trong Terminal giống như đi trong tòa nhà tối bằng đèn pin: <b><code>pwd</code></b> soi xem bạn đang ở tầng nào phòng nào, <b><code>ls</code></b> chiếu xung quanh xem có những cửa nào, còn <b><code>cd</code></b> là bước chân qua cửa.',
     practice: 'dieu-huong',
     body: `
 <h3>1. Ba lệnh định vị "sống còn" khi vào Terminal</h3>
@@ -272,6 +445,53 @@ hocvien@linux-lab:~$</code></pre>
         { cmd: 'cd ..', label: 'Lùi lên 1 cấp để quay về /home/hocvien.', check: function (sh) { return sh.cwd === '/home/hocvien'; } }
       ]
     },
+    drills: [
+      {
+        id: 'd3_easy', diff: 'easy', title: 'Bài 3.1: Đọc file ở xa bằng đường dẫn tuyệt đối không cần cd',
+        desc: 'Giữ nguyên vị trí đang đứng ở ~ (hoặc bất kỳ đâu), đọc nội dung tệp /etc/nginx/nginx.conf rồi kiểm tra lại pwd.',
+        hints: [
+          { title: 'Hướng 1 (Dùng đường dẫn bắt đầu từ /)', body: 'Truyền thẳng đường dẫn đầy đủ tính từ gốc <code>/etc/nginx/nginx.conf</code> vào lệnh <code>cat</code>.' },
+          { title: 'Hướng 2 (Đi tới rồi quay về với cd -)', body: 'Bạn cũng có thể <code>cd /etc/nginx</code>, đọc file rồi dùng <code>cd -</code> để nhảy lùi về đúng thư mục cũ.' }
+        ],
+        answer: 'cat /etc/nginx/nginx.conf && pwd',
+        expectedOut: 'worker_processes auto;\nhttp { server { listen 80; } }\n/home/hocvien',
+        explain: [
+          'Đường dẫn tuyệt đối (<code>/etc/...</code>) luôn hoạt động chính xác từ mọi thư mục mà không làm thay đổi vị trí làm việc hiện tại.',
+          'Kết hợp <code>&& pwd</code> xác nhận con trỏ thư mục của bạn vẫn đứng yên ở <code>/home/hocvien</code>.'
+        ],
+        check: function (sh, h) { return h.some(function (x) { return /nginx\.conf/.test(x); }) && sh.cwd === '/home/hocvien'; }
+      },
+      {
+        id: 'd3_exam', diff: 'exam', title: 'Bài 3.2: Xem quyền vỏ thư mục Documents với -ld',
+        desc: 'Kiểm tra thông tin quyền & kích thước của chính thư mục Documents (không liệt kê các file con bên trong) bằng cờ -ld.',
+        hints: [
+          { title: 'Hướng 1 (Thêm cờ -d vào ls -l)', body: 'Khi chạy <code>ls -l Documents</code>, máy liệt kê bên trong thư mục; thêm chữ cái <code>d</code> (directory itself) để xem chính vỏ thư mục.' },
+          { title: 'Hướng 2 (Kiểm tra từ thư mục cha bằng grep)', body: 'Hoặc đứng tại <code>~</code> chạy <code>ls -la | grep Documents</code> để đối chiếu cùng kết quả.' }
+        ],
+        answer: 'ls -ld Documents',
+        expectedOut: 'drwxr-xr-x 1 hocvien hocvien  4096 Nov  2 12:00 Documents',
+        explain: [
+          'Chữ cái <code>-d</code> bảo <code>ls</code> chỉ mô tả bản thân đối tượng thư mục thay vì mở nắp xem bên trong.',
+          'Chuỗi quyền bắt đầu bằng <code>drwxr-xr-x</code>: đây là cách kiểm tra nhanh xem mình có quyền <code>x</code> để <code>cd</code> vào thư mục hay không.'
+        ],
+        check: function (sh, h) { return h.some(function (x) { return /\bls\b.*-[a-z]*d/.test(x) && /Documents/.test(x); }); }
+      },
+      {
+        id: 'd3_hard', diff: 'hard', title: 'Bài 3.3: Di chuyển vòng quanh với /var/log, cd - và ~',
+        desc: 'Đi sang /var/log, liệt kê file với ls -lh, quay lại ngay thư mục trước đó bằng cd -, rồi vào ~/code.',
+        hints: [
+          { title: 'Hướng 1 (Nhảy tuyệt đối rồi dùng cd - làm nút Back)', body: 'Chạy <code>cd /var/log && ls -lh</code>, sau đó gõ <code>cd -</code> để lùi về vị trí trước rồi <code>cd ~/code</code>.' },
+          { title: 'Hướng 2 (Dùng ký hiệu ~ mở từ Home)', body: 'Dù đang ở bất kỳ đâu (kể cả sâu trong <code>/var/log</code>), <code>cd ~/code</code> luôn nhảy thẳng vào <code>/home/hocvien/code</code>.' }
+        ],
+        answer: 'cd /var/log && ls -lh && cd - && cd ~/code',
+        expectedOut: '...\n/home/hocvien\nhocvien@linux-lab:~/code$',
+        explain: [
+          '<code>cd -</code> hoạt động như nút Back: nhảy qua lại tức thì giữa hai thư mục làm việc gần nhất (tiết kiệm gõ lại đường dẫn dài).',
+          'Kết thúc ở <code>/home/hocvien/code</code> giúp bạn sẵn sàng cho các bài lập trình Shell/C kế tiếp.'
+        ],
+        check: function (sh, h) { return h.some(function (x) { return /cd\s+\/var\/log/.test(x); }) && h.some(function (x) { return /\bcd\s+-/.test(x); }) && sh.cwd === '/home/hocvien/code'; }
+      }
+    ],
     quiz: [
       { q: 'Câu lệnh nào cho biết đường dẫn đầy đủ của thư mục mà bạn đang đứng hiện tại?', o: ['ls -l', 'cd', 'pwd', 'whoami'], a: 2, why: 'pwd (print working directory) in ra đường dẫn tuyệt đối của thư mục hiện tại.' },
       { q: 'Bạn đang đứng ở "/home/hocvien/Documents". Gõ lệnh nào dưới đây sẽ đưa bạn lùi lên 1 cấp về "/home/hocvien"?', o: ['cd .', 'cd ..', 'cd /', 'cd Documents'], a: 1, why: 'Ký hiệu ".." luôn đại diện cho thư mục cha (cấp ngay phía trên thư mục hiện tại).' },
@@ -287,6 +507,7 @@ hocvien@linux-lab:~$</code></pre>
   {
     id: 'tap-tin', title: 'Làm việc với tập tin & thư mục', minutes: 25, level: 'Cơ bản', src: 'Chương 2',
     summary: 'Tạo, sao chép, đổi tên, xóa; đọc nội dung; chuyển hướng (>, >>) và ghép ống dẫn (pipe |).',
+    analogy: 'Dây chuyền <b>Pipe (<code>|</code>)</b> giống như nhà máy đóng hộp: lệnh trước làm xong phần việc của mình rồi đặt sản phẩm lên băng chuyền đưa thẳng cho lệnh sau xử lý tiếp, thay vì phải lưu ra file nháp ở giữa mỗi bước.',
     practice: 'tao-file',
     body: `
 <h3>1. Tạo thư mục và tập tin: <code>mkdir</code>, <code>touch</code>, <code>echo &gt;</code></h3>
@@ -367,6 +588,7 @@ hocvien@linux-lab:~$ grep ERROR log.txt | wc -l
 
 # Lưu toàn bộ các dòng lỗi tìm được sang một file riêng tên là loi.txt:
 hocvien@linux-lab:~$ grep ERROR log.txt > loi.txt</code></pre>
+` + SVG_PIPE_STREAMS + `
 
 <details class="sec-fold">
 <summary>🗂️ 5. Kiểu tập tin, Inode – Hard/Soft Link (<code>ln</code>), <code>find</code>, <code>sort/uniq/diff</code> &amp; Chuyển hướng đầy đủ (Chuẩn Chương 2)</summary>
@@ -393,6 +615,53 @@ hocvien@linux-lab:~$ grep ERROR log.txt > loi.txt</code></pre>
         { cmd: 'grep ERROR test.log | wc -l', label: 'Lọc các dòng ERROR rồi đếm số dòng bằng pipe | wc -l.', check: function (sh, h) { return h.some(function (x) { return /grep\s+.*ERROR.*\|.*wc/.test(x); }); } }
       ]
     },
+    drills: [
+      {
+        id: 'd4_easy', diff: 'easy', title: 'Bài 4.1: Tạo thư mục lồng nhau & nối thêm nội dung không ghi đè',
+        desc: 'Tạo cấu trúc thư mục a/b/c trong một lệnh, sau đó ghi 2 dòng "dong 1" và "dong 2" vào a/b/c/note.txt mà không mất dòng đầu.',
+        hints: [
+          { title: 'Hướng 1 (Dùng cờ -p và cặp > / >>)', body: 'Dùng <code>mkdir -p</code> để tạo liền nhiều tầng thư mục; dòng 1 dùng <code>&gt;</code> tạo file mới, dòng 2 dùng <code>&gt;&gt;</code> ghi nối.' },
+          { title: 'Hướng 2 (Tạo xong rồi cd vào viết)', body: 'Nếu đã <code>mkdir -p a/b/c</code>, có thể <code>cd a/b/c</code> rồi ghi thẳng <code>note.txt</code> bằng tên ngắn.' }
+        ],
+        answer: 'mkdir -p a/b/c && echo "dong 1" > a/b/c/note.txt && echo "dong 2" >> a/b/c/note.txt',
+        expectedOut: '(File /home/hocvien/a/b/c/note.txt có đủ 2 dòng: dong 1 và dong 2)',
+        explain: [
+          'Cờ <code>-p</code> (<i>parents</i>) tự tạo các thư mục cha <code>a</code>, <code>b</code> nếu chưa có và không báo lỗi nếu thư mục đã tồn tại.',
+          '<code>&gt;&gt;</code> giữ nguyên nội dung cũ và ghi nối tiếp vào cuối file, tránh sai lầm mất dữ liệu khi dùng nhầm <code>&gt;</code> lần 2.'
+        ],
+        check: function (sh) { var x = sh.readFile('/home/hocvien/a/b/c/note.txt'); return x != null && /dong 1/.test(x) && /dong 2/.test(x); }
+      },
+      {
+        id: 'd4_exam', diff: 'exam', title: 'Bài 4.2: Tạo liên kết mềm (ln -s) và kiểm tra kiểu bằng file',
+        desc: 'Tạo soft link tên "hosts-link" trỏ tới /etc/hosts, sau đó dùng lệnh file và cat kiểm tra nội dung qua link đó.',
+        hints: [
+          { title: 'Hướng 1 (Dùng ln -s <đích> <tên_link>)', body: 'Chú ý thứ tự: đối số thứ nhất là file gốc (<code>/etc/hosts</code>), đối số thứ hai là tên shortcut bạn muốn tạo.' },
+          { title: 'Hướng 2 (Kiểm tra bằng ls -l và file)', body: 'Sau khi tạo xong, chạy <code>file hosts-link</code> và <code>cat hosts-link</code> để thấy link đọc xuyên suốt sang file gốc.' }
+        ],
+        answer: 'ln -s /etc/hosts hosts-link && file hosts-link && cat hosts-link',
+        expectedOut: 'hosts-link: symbolic link to /etc/hosts\n127.0.0.1   localhost\n192.168.1.50 linux-lab',
+        explain: [
+          '<code>ln -s /etc/hosts hosts-link</code> tạo liên kết mềm trỏ theo đường dẫn (kiểu <code>l</code> trong <code>ls -l</code>).',
+          'Lệnh <code>file</code> đọc metadata để báo đúng bản chất đối tượng (<code>symbolic link</code>) thay vì đoán qua đuôi tên file.'
+        ],
+        check: function (sh, h) { var n = sh.node('/home/hocvien/hosts-link'); return !!n && !!n.symlink && h.some(function (x) { return /\bfile\s+hosts-link/.test(x); }); }
+      },
+      {
+        id: 'd4_hard', diff: 'hard', title: 'Bài 4.3: Tìm lỗi trong log, gộp lọc uniq & nén sao lưu tar',
+        desc: 'Đếm số dòng lỗi trong /var/log/messages (không phân biệt hoa/thường), đồng thời đóng gói nén thư mục Documents thành backup.tar.gz.',
+        hints: [
+          { title: 'Hướng 1 (Dùng grep -i kết hợp | wc -l và tar -czf)', body: 'Tìm chữ <code>failed</code> hoặc <code>error</code> kèm cờ <code>-i</code> rồi nối sang <code>wc -l</code>; gói thư mục bằng <code>tar -czf</code>.' },
+          { title: 'Hướng 2 (Ẩn lỗi phụ với 2>/dev/null nếu quét hệ thống)', body: 'Khi chạy <code>find /etc -name "*.conf" 2&gt;/dev/null</code>, luồng lỗi kênh 2 được triệt tiêu sạch sẽ khỏi kết quả chính.' }
+        ],
+        answer: 'grep -i failed /var/log/messages | wc -l && tar -czf backup.tar.gz Documents',
+        expectedOut: '2\n(Đã tạo gói nén backup.tar.gz chứa Documents)',
+        explain: [
+          '<code>grep -i</code> bỏ qua phân biệt HOA/thường nên khớp được cả <code>failed</code> lẫn <code>Failed</code> trong file nhật ký.',
+          '<code>tar -czf backup.tar.gz Documents</code> gồm 3 cờ ghép: <code>c</code> (tạo gói), <code>z</code> (nén gzip), <code>f</code> (chỉ định tên tệp đầu ra đứng ngay kế sau).'
+        ],
+        check: function (sh, h) { return sh.exists('/home/hocvien/backup.tar.gz') && h.some(function (x) { return /grep.*messages/.test(x); }); }
+      }
+    ],
     quiz: [
       { q: 'Để ĐỔI TÊN tập tin "nhap.txt" thành "chinh-thuc.txt" trong cùng thư mục, bạn dùng lệnh nào?', o: ['rename nhap.txt chinh-thuc.txt', 'cp nhap.txt chinh-thuc.txt', 'mv nhap.txt chinh-thuc.txt', 'touch nhap.txt chinh-thuc.txt'], a: 2, why: 'Trên Linux, lệnh mv (move) vừa dùng để di chuyển file sang thư mục khác, vừa dùng để đổi tên file khi đứng cùng thư mục.' },
       { q: 'Sự khác biệt sống còn giữa hai toán tử chuyển hướng ">" và ">>" là gì?', o: ['Không có sự khác biệt nào', '">" xóa sạch nội dung cũ để ghi đè, còn ">>" giữ nguyên nội dung cũ và nối thêm vào cuối file', '">" nối thêm vào cuối file, còn ">>" ghi đè', '">>" chỉ dùng được cho thư mục'], a: 1, why: 'Một mũi tên (>) sẽ ghi đè toàn bộ tập tin; hai mũi tên (>>) sẽ ghi nối tiếp vào dòng cuối cùng.' },
@@ -410,6 +679,7 @@ hocvien@linux-lab:~$ grep ERROR log.txt > loi.txt</code></pre>
   {
     id: 'phan-quyen', title: 'Người dùng, nhóm & phân quyền', minutes: 30, level: 'Cơ bản', src: 'Chương 3',
     summary: 'Đọc ls -l từng ký tự, hiểu khác biệt rwx giữa File và Thư mục, chmod chữ & số, chown, sudo.',
+    analogy: 'Mỗi file giống một căn phòng có <b>3 chiếc ổ khóa riêng</b>: khóa cho <b>Chủ nhà (u)</b>, khóa cho <b>Nhóm bạn (g)</b> và khóa cho <b>Khách lạ (o)</b>. Với <i>Thư mục</i>, quyền <b><code>x</code></b> chính là chìa khóa mở cửa bước chân vào phòng (<code>cd</code>) — mất quyền <code>x</code> thì đứng ngoài nhìn cũng không được vào!',
     practice: 'phan-quyen',
     body: `
 <h3>1. Ba câu hỏi Linux tự hỏi mỗi khi bạn chạm vào một File hay Thư mục</h3>
@@ -435,6 +705,7 @@ uid=1000(hocvien) gid=1000(hocvien) groups=1000(hocvien),10(wheel)</code></pre>
 │ │  └──── 3 ký tự giữa (Group - cùng nhóm):   r-x (được đọc và chạy, dấu - ở giữa là không được sửa)
 │ └─────── 3 ký tự đầu (User - chủ sở hữu):    rwx (toàn quyền: đọc + ghi + chạy)
 └───────── Ký tự thứ 1 (Loại): "-" là tập tin thường, "d" là thư mục (directory), "l" là liên kết (link)</code></pre>
+` + SVG_PERM_BREAKDOWN + `
 
 <h4>⚠️ Điểm cực kỳ quan trọng: Ý nghĩa của <code>r</code>, <code>w</code>, <code>x</code> trên FILE khác với trên THƯ MỤC!</h4>
 <p>Rất nhiều người mới thắc mắc: <i>"Tại sao thư mục lại cần quyền thực thi <code>x</code>?"</i> Hãy nhìn bảng so sánh dưới đây:</p>
@@ -510,6 +781,57 @@ sudo chown an:lophoc baocao.txt     # Đổi chủ sở hữu thành 'an' và nh
         { cmd: 'cd ho-so && ls', label: 'Bước vào trong ho-so và liệt kê xem file gì nằm bên trong (luong.txt).', check: function (sh) { return sh.cwd === '/home/hocvien/ho-so'; } }
       ]
     },
+    drills: [
+      {
+        id: 'd5_easy', diff: 'easy', title: 'Bài 5.1: Cấp quyền thực thi cho script.sh & chạy thử',
+        desc: 'Tệp script.sh hiện đang có quyền 644 (-rw-r--r--). Hãy thêm quyền thực thi (x) cho chủ sở hữu và chạy trực tiếp ./script.sh.',
+        hints: [
+          { title: 'Hướng 1 (Dùng chmod dạng ký hiệu u+x)', body: 'Cấp riêng quyền <code>x</code> cho <code>u</code> (user/chủ file), sau đó chạy bằng tiền tố thư mục hiện tại <code>./</code>.' },
+          { title: 'Hướng 2 (Dùng mã số bát phân 755 hoặc 700)', body: 'Mã <code>755</code> đặt thành <code>rwxr-xr-x</code>: chủ sở hữu đủ đọc/ghi/chạy (7), người khác chỉ đọc/chạy (5).' }
+        ],
+        answer: 'chmod u+x script.sh && ./script.sh',
+        expectedOut: 'hi',
+        explain: [
+          '<code>u+x</code> chỉ bật thêm bit thực thi cho chủ sở hữu mà vẫn giữ nguyên các quyền đọc/ghi hiện có của nhóm và người khác.',
+          'Gõ <code>./script.sh</code> yêu cầu shell chạy file tại thư mục hiện tại vì lý do bảo mật Linux không tìm file chạy tự động ở <code>.</code>.'
+        ],
+        check: function (sh, h) { var n = sh.node('/home/hocvien/script.sh'); return !!n && ((n.mode >> 6) & 1) === 1 && h.some(function (x) { return /\.\/script\.sh/.test(x); }); }
+      },
+      {
+        id: 'd5_exam', diff: 'exam', title: 'Bài 5.2: Khóa tệp bí mật 600 & kiểm tra danh tính tài khoản',
+        desc: 'Đặt quyền cho tệp bimat.txt sao cho CHỈ chủ sở hữu được đọc và ghi (600), đồng thời kiểm tra thông tin UID/nhóm bằng id và groups.',
+        hints: [
+          { title: 'Hướng 1 (Quy đổi 6-0-0 sang bát phân)', body: '<code>rw-</code> = 4+2 = 6; nhóm và người khác không có quyền gì = 0 → truyền <code>600</code> cho <code>chmod</code>.' },
+          { title: 'Hướng 2 (Dùng ký hiệu go=)', body: 'Hoặc gán rõ ràng <code>chmod u=rw,go= bimat.txt</code> để xóa sạch mọi quyền của Group và Others.' }
+        ],
+        answer: 'chmod 600 bimat.txt && id && groups',
+        expectedOut: 'uid=1000(hocvien) gid=1000(hocvien) groups=1000(hocvien),10(wheel)\nhocvien wheel',
+        explain: [
+          '<code>600</code> (<code>-rw-------</code>) là chuẩn bắt buộc cho khóa bí mật SSH (<code>~/.ssh/id_ed25519</code>) hoặc tệp mật khẩu cá nhân.',
+          '<code>id</code> cho biết UID <code>1000</code> (user thường, còn root là <code>0</code>) và việc bạn nằm trong nhóm <code>wheel</code> (nhóm được phép dùng <code>sudo</code> trên CentOS/Rocky).'
+        ],
+        check: function (sh, h) { var n = sh.node('/home/hocvien/bimat.txt'); return !!n && (n.mode & 0o777) === 0o600 && h.some(function (x) { return /\b(id|groups)\b/.test(x); }); }
+      },
+      {
+        id: 'd5_hard', diff: 'hard', title: 'Bài 5.3: Mở khóa thư mục ho-so (700) & đổi chủ sở hữu bằng sudo chown',
+        desc: 'Thư mục ho-so đang bị khóa 000. Hãy mở khóa thành 700, đọc file bên trong, và đổi chủ tệp bimat.txt sang user "an" nhóm "wheel" bằng sudo chown.',
+        hints: [
+          { title: 'Hướng 1 (Mở quyền thư mục trước khi đọc bên trong)', body: 'Đặt <code>chmod 700 ho-so</code> rồi <code>cat ho-so/luong.txt</code>; riêng lệnh <code>chown</code> bắt buộc đi kèm <code>sudo</code>.' },
+          { title: 'Hướng 2 (Kiểm tra lại bằng ls -l)', body: 'Chạy <code>ls -l bimat.txt</code> sau lệnh <code>sudo chown an:wheel bimat.txt</code> để xác nhận cột chủ/nhóm đã đổi.' }
+        ],
+        answer: 'chmod 700 ho-so && cat ho-so/luong.txt && sudo chown an:wheel bimat.txt',
+        expectedOut: '1000',
+        explain: [
+          'Thư mục mất bit <code>x</code> sẽ chặn cả <code>cd</code> lẫn <code>cat ho-so/luong.txt</code> (Permission denied ở tầng duyệt đường dẫn); khôi phục <code>700</code> giải quyết ngay lỗi này.',
+          'Chỉ <code>root</code>/<code>sudo</code> mới được phép chuyển quyền sở hữu tệp cho tài khoản khác qua <code>chown user:group</code> để tránh mạo danh sở hữu.'
+        ],
+        check: function (sh) {
+          var d = sh.node('/home/hocvien/ho-so');
+          var f = sh.node('/home/hocvien/bimat.txt');
+          return !!d && ((d.mode >> 6) & 7) === 7 && !!f && f.owner === 'an';
+        }
+      }
+    ],
     quiz: [
       { q: 'Khi chạy "ls -l", bạn thấy chuỗi quyền "-rwxr-xr--". Ba ký tự ở giữa ("r-x") quy định quyền hạn cho đối tượng nào?', o: ['Chủ sở hữu tập tin (User)', 'Những người cùng nhóm sở hữu (Group)', 'Tất cả những người dùng khác (Others)', 'Chỉ riêng tài khoản root'], a: 1, why: 'Sau ký tự đầu tiên chỉ loại file (-/d), 9 ký tự tiếp theo chia làm 3 cụm: 3 ký tự đầu cho User (rwx), 3 ký tự giữa cho Group (r-x), và 3 ký tự cuối cho Others (r--).' },
       { q: 'Lệnh "chmod 644 baocao.txt" sẽ thiết lập quyền hạn nào dưới đây?', o: ['rwxr-xr-x', 'rw-r--r--', 'rwx------', 'rw-rw-r--'], a: 1, why: '6 = 4(r) + 2(w) = rw-; 4 = 4(r) = r--. Do đó 644 tương ứng với rw-r--r--.' },
@@ -527,6 +849,7 @@ sudo chown an:lophoc baocao.txt     # Đổi chủ sở hữu thành 'an' và nh
   {
     id: 'mang-ssh', title: 'Mạng cơ bản & SSH', minutes: 25, level: 'Trung bình', src: 'Chương 4',
     summary: 'Đọc kết quả ip a, ip route, khoanh vùng lỗi mạng với ping, đăng nhập từ xa bằng SSH và cặp khóa.',
+    analogy: 'Kiểm tra mạng trên Linux giống đi bưu điện gửi thư: <b><code>ip a</code></b> xem nhà bạn đã gắn số nhà (IP) chưa; <b><code>ip route</code></b> xem cổng ra đầu ngõ (Gateway); <b><code>ping 8.8.8.8</code></b> thử gửi thư qua đường bưu cục; còn <b><code>ping google.com</code></b> kiểm tra cuốn danh bạ đổi tên sang địa chỉ (DNS).',
     body: `
 <h3>1. Quy trình kiểm tra mạng 4 bước (Từ trong ra ngoài)</h3>
 <p>Khi một máy chủ Linux báo "không vào được mạng", đừng đoán mò! Hãy kiểm tra tuần tự từng tầng từ trong máy ra ngoài Internet bằng 4 lệnh sau:</p>
@@ -626,6 +949,53 @@ scp baocao.txt hocvien@192.168.1.50:/home/hocvien/</code></pre>
         { cmd: 'ss -tuln', label: 'Xem các cổng mạng (port 22, 80) đang mở lắng nghe.', check: function (sh, h) { return h.some(function (x) { return /\bss\b/.test(x); }); } }
       ]
     },
+    drills: [
+      {
+        id: 'd6_easy', diff: 'easy', title: 'Bài 6.1: Kiểm tra tên máy, trạng thái NetworkManager & DNS',
+        desc: 'Xem tên máy chủ bằng hostnamectl, trạng thái card mạng bằng nmcli device status và đọc file DNS /etc/resolv.conf.',
+        hints: [
+          { title: 'Hướng 1 (Dùng bộ ba lệnh trạng thái mạng CentOS)', body: 'Lần lượt kiểm tra hostname bằng <code>hostnamectl</code>, trạng thái interface qua <code>nmcli device status</code> và đọc file cấu hình DNS trong <code>/etc</code>.' },
+          { title: 'Hướng 2 (Kiểm tra IP và kết nối ngắn gọn)', body: 'Ngoài <code>nmcli</code>, bạn có thể viết tắt <code>nmcli d</code> để xem danh sách thiết bị mạng đang kết nối.' }
+        ],
+        answer: 'hostnamectl && nmcli device status && cat /etc/resolv.conf',
+        expectedOut: 'Static hostname: linux-lab\neth0  ethernet  connected  eth0\nnameserver 8.8.8.8',
+        explain: [
+          '<code>nmcli</code> là công cụ chính thức của NetworkManager trên CentOS/Rocky để kiểm tra và đặt IP tĩnh vĩnh viễn.',
+          '<code>/etc/resolv.conf</code> chứa các dòng <code>nameserver</code> quy định địa chỉ máy chủ phân giải tên miền DNS.'
+        ],
+        check: function (sh, h) { return h.some(function (x) { return /\bhostnamectl\b/.test(x); }) && h.some(function (x) { return /\bnmcli\b/.test(x); }); }
+      },
+      {
+        id: 'd6_exam', diff: 'exam', title: 'Bài 6.2: Khoanh vùng lỗi mạng 4 bước & soi cổng đang mở',
+        desc: 'Kiểm tra IP (ip a), cổng gateway (ip route), gửi đúng 2 gói ping tới 8.8.8.8 rồi liệt kê các cổng lắng nghe với ss -tuln.',
+        hints: [
+          { title: 'Hướng 1 (Đi từ card mạng ra ngoài)', body: 'Nhớ truyền cờ <code>-c 2</code> cho <code>ping</code> để chỉ gửi 2 gói tin thay vì chạy vô hạn trên Linux.' },
+          { title: 'Hướng 2 (Soi cổng lắng nghe SSH & Web)', body: 'Bộ cờ <code>-tuln</code> của <code>ss</code> giúp xem nhanh port <code>:22</code> (SSH) và <code>:80</code> (HTTP) dưới dạng số.' }
+        ],
+        answer: 'ip a && ip route && ping -c 2 8.8.8.8 && ss -tuln',
+        expectedOut: 'eth0: inet 192.168.1.50/24\ndefault via 192.168.1.1\n2 packets transmitted, 2 received\nLISTEN ... :22 ... :80',
+        explain: [
+          'Quy trình 4 tầng giúp phân biệt ngay mất mạng do đứt card, mất gateway, đứt đường truyền hay lỗi DNS.',
+          '<code>-n</code> (<i>numeric</i>) trong <code>ss -tuln</code> giữ nguyên số cổng <code>22, 80</code> thay vì dịch sang chữ.'
+        ],
+        check: function (sh, h) { return h.some(function (x) { return /\bip\s+r/.test(x); }) && h.some(function (x) { return /\bping\b.*-c/.test(x); }) && h.some(function (x) { return /\bss\b/.test(x); }); }
+      },
+      {
+        id: 'd6_hard', diff: 'hard', title: 'Bài 6.3: Kiểm tra & mở thêm dịch vụ https trên tường lửa firewalld',
+        desc: 'Kiểm tra danh sách luật firewall hiện tại (firewall-cmd --list-all), sau đó mở dịch vụ https bằng quyền sudo và kiểm tra lại.',
+        hints: [
+          { title: 'Hướng 1 (Dùng firewall-cmd kèm --add-service=https)', body: 'Xem luật cũ bằng <code>--list-all</code>; thao tác thay đổi tường lửa hệ thống cần <code>sudo</code> ở đầu lệnh.' },
+          { title: 'Hướng 2 (Kiểm tra trạng thái daemon trước)', body: 'Có thể kiểm tra <code>firewall-cmd --state</code> để chắc chắn tường lửa đang chạy (<code>running</code>).' }
+        ],
+        answer: 'firewall-cmd --list-all && sudo firewall-cmd --add-service=https && firewall-cmd --list-all',
+        expectedOut: 'public (active)\n  services: ssh http\nsuccess\n  services: ssh http https',
+        explain: [
+          'Cờ <code>--add-service=https</code> mở sẵn đúng port <code>443/tcp</code> theo cấu hình định nghĩa dịch vụ chuẩn của <code>firewalld</code>.',
+          'Trên máy chủ CentOS thật, thêm <code>--permanent &amp;&amp; sudo firewall-cmd --reload</code> để luật tồn tại sau khi khởi động lại.'
+        ],
+        check: function (sh) { return sh.firewall && sh.firewall.services.indexOf('https') >= 0; }
+      }
+    ],
     quiz: [
       { q: 'Khi kiểm tra mạng, bạn gõ "ping -c 4 8.8.8.8" thì thành công (0% packet loss), nhưng gõ "ping -c 4 google.com" lại báo lỗi không phân giải được tên miền. Nguyên nhân nằm ở đâu?', o: ['Đứt dây mạng hoặc hỏng card mạng', 'Lỗi cấu hình DNS (máy không dịch được tên miền chữ sang địa chỉ IP)', 'Máy chủ bị đầy ổ cứng', 'Bị sai quyền hạn trên thư mục /home'], a: 1, why: 'Ping tới được 8.8.8.8 chứng tỏ kết nối mạng ra Internet đã thông suốt; việc không ping được tên miền google.com chỉ ra lỗi ở khâu phân giải tên miền (DNS).' },
       { q: 'Tại sao trên Linux khi dùng lệnh ping kiểm tra nhanh, người ta thường thêm tùy chọn "-c 4" (ví dụ: ping -c 4 8.8.8.8)?', o: ['Để tăng tốc độ mạng lên 4 lần', 'Để chỉ gửi đúng 4 gói tin rồi tự dừng lại (vì mặc định ping trên Linux sẽ chạy liên tục cho đến khi bấm Ctrl+C)', 'Để ping cùng lúc 4 máy chủ khác nhau', 'Để dùng giao thức IPv4'], a: 1, why: 'Khác với Windows (mặc định ping 4 lần rồi dừng), lệnh ping trên Linux chạy liên tục vô hạn nếu không có tùy chọn -c (count).' },
@@ -643,6 +1013,7 @@ scp baocao.txt hocvien@192.168.1.50:/home/hocvien/</code></pre>
   {
     id: 'shell-script', title: 'Lập trình Shell (Bash Script)', minutes: 35, level: 'Trung bình', src: 'Chương 5',
     summary: 'Biến, tham số, điều kiện if/case, vòng lặp for/while, hàm (local/return), trap, find & tar.',
+    analogy: 'Nếu gõ tay từng lệnh là nấu từng món rời rạc thì <b>Shell Script</b> là tờ công thức tuần tự giúp máy tự làm một lèo từ sáng tới tối. Chỉ cần nhớ 2 quy tắc thép của Bash: <b>gán biến không dấu cách cạnh <code>=</code></b> và <b>trong <code>[ ... ]</code> phải có khoảng trắng sát hai mép</b>.',
     practice: 'tim-nen',
     body: `
 <h3>1. Shell Script thực chất là gì &amp; Quy trình chạy chuẩn</h3>
@@ -751,6 +1122,53 @@ tar -xzf backup.tar.gz            # Giải nén gói backup.tar.gz ra lại</cod
         { cmd: 'tar -tzf backup/doc.tar.gz', label: 'Kiểm tra danh sách các file nằm bên trong file nén vừa tạo.', check: function (sh, h) { return h.some(function (x) { return /\btar\b.*-.*t.*doc\.tar\.gz/.test(x); }); } }
       ]
     },
+    drills: [
+      {
+        id: 'd7_easy', diff: 'easy', title: 'Bài 7.1: Biến không khoảng trắng & tính số học $((...))',
+        desc: 'Tạo biến a=7, b=5, tính tong=$((a + b)) và in ra màn hình câu "Tong = 12".',
+        hints: [
+          { title: 'Hướng 1 (Gán liền quanh = và bọc $((...)))', body: 'Viết <code>a=7; b=5; tong=$((a + b))</code> không có dấu cách quanh <code>=</code>, rồi <code>echo "Tong = $tong"</code>.' },
+          { title: 'Hướng 2 (Tính trực tiếp trong echo)', body: 'Bạn cũng có thể tính thẳng <code>echo "Tong = $((a + b))"</code> khi dùng nháy kép.' }
+        ],
+        answer: 'a=7 && b=5 && tong=$((a + b)) && echo "Tong = $tong"',
+        expectedOut: 'Tong = 12',
+        explain: [
+          'Nếu viết nhầm <code>a = 7</code> (có khoảng trắng), Bash hiểu <code>a</code> là tên một chương trình cần chạy và báo lỗi <code>command not found</code>.',
+          'Cặp ngoặc <code>$(( ... ))</code> báo cho Bash tính biểu thức số nguyên rồi thay kết quả vào chuỗi.'
+        ],
+        check: function (sh) { return String(sh.vars.tong) === '12'; }
+      },
+      {
+        id: 'd7_exam', diff: 'exam', title: 'Bài 7.2: Viết và chạy script nhận tham số dòng lệnh ($1, $#)',
+        desc: 'Tạo file chao.sh chứa "#!/bin/bash" và "echo Xin chao $1 (co $# tham so)", cấp quyền +x rồi chạy ./chao.sh Minh.',
+        hints: [
+          { title: 'Hướng 1 (Dùng echo ghi ra file + nháy đơn bảo vệ $1)', body: 'Khi tạo nội dung chứa <code>$1</code> bằng <code>echo</code>, dùng nháy đơn <code>\'...\'</code> để Bash không bung biến quá sớm lúc ghi file!' },
+          { title: 'Hướng 2 (Cấp quyền +x rồi chạy bằng ./)', body: 'Chạy <code>chmod +x chao.sh</code> trước khi gọi <code>./chao.sh Minh</code> (hoặc test trước bằng <code>bash chao.sh Minh</code>).' }
+        ],
+        answer: 'echo \'#!/bin/bash\' > chao.sh && echo \'echo "Xin chao $1 (co $# tham so)"\' >> chao.sh && chmod +x chao.sh && ./chao.sh Minh',
+        expectedOut: 'Xin chao Minh (co 1 tham so)',
+        explain: [
+          'Nháy đơn <code>\'...\'</code> giữ nguyên chữ <code>$1</code> và <code>$#</code> nằm lại bên trong file <code>chao.sh</code> thay vì thay thành rỗng ngay lúc gõ lệnh tạo file.',
+          '<code>$1</code> nhận đối số đầu tiên (<code>Minh</code>) và <code>$#</code> đếm tổng số đối số truyền vào (<code>1</code>).'
+        ],
+        check: function (sh, h) { var n = sh.node('/home/hocvien/chao.sh'); return !!n && ((n.mode >> 6) & 1) === 1 && h.some(function (x) { return /\.\/chao\.sh/.test(x); }); }
+      },
+      {
+        id: 'd7_hard', diff: 'hard', title: 'Bài 7.3: Kiểm tra điều kiện [ -d ... ] với && / || & đọc mã thoát $?',
+        desc: 'Viết file kt.sh kiểm tra: nếu đối số $1 là thư mục ([ -d "$1" ]) thì in "THU MUC", ngược lại in "KHONG PHAI"; chạy thử với Documents và ghi kết quả vào out.txt.',
+        hints: [
+          { title: 'Hướng 1 (Dùng cú pháp rút gọn && và ||)', body: 'Trong script viết dòng <code>[ -d "$1" ] &amp;&amp; echo "THU MUC" || echo "KHONG PHAI"</code> (nhớ có dấu cách sát hai đầu ngoặc vuông!).' },
+          { title: 'Hướng 2 (Chuyển hướng stdout vào out.txt)', body: 'Chạy <code>bash kt.sh Documents &gt; out.txt</code> để lưu kết quả kiểm tra ra tệp.' }
+        ],
+        answer: 'echo \'[ -d "$1" ] && echo "THU MUC" || echo "KHONG PHAI"\' > kt.sh && bash kt.sh Documents > out.txt',
+        expectedOut: '(File out.txt chứa: THU MUC)',
+        explain: [
+          '<code>[ -d "$1" ]</code> trả mã thoát <code>0</code> (Đúng) khi <code>Documents</code> là thư mục hợp lệ, giúp nhánh sau <code>&amp;&amp;</code> được thực thi.',
+          'Luôn bọc <code>"$1"</code> trong dấu nháy kép để tránh lỗi cú pháp nếu tham số truyền vào bị rỗng hoặc chứa dấu cách.'
+        ],
+        check: function (sh) { var r = sh.readFile('/home/hocvien/out.txt'); return r != null && r.trim() === 'THU MUC'; }
+      }
+    ],
     quiz: [
       { q: 'Dòng "#!/bin/bash" đặt ở dòng đầu tiên của một file script được gọi là gì và có tác dụng gì?', o: ['Chỉ là dòng ghi chú trang trí, không có tác dụng gì', 'Gọi là Shebang – chỉ định cho hệ điều hành dùng trình thông dịch /bin/bash để thực thi script đó', 'Dùng để xóa màn hình trước khi chạy script', 'Dùng để cấp quyền root tự động cho script'], a: 1, why: 'Ký hiệu #! ở dòng đầu tiên gọi là Shebang, báo cho hệ điều hành biết trình thông dịch nào (/bin/bash, /usr/bin/python3...) sẽ được gọi để chạy file.' },
       { q: 'Trong Bash script, cách gán giá trị cho biến nào dưới đây là ĐÚNG cú pháp?', o: ['ten = "An" (có dấu cách quanh dấu =)', 'ten="An" (viết liền, KHÔNG có dấu cách quanh dấu =)', '$ten="An"', 'set ten = "An"'], a: 1, why: 'Trong Bash, phép gán biến bắt buộc không được có khoảng trắng xung quanh dấu "=". Nếu viết "ten = An", Bash sẽ hiểu "ten" là tên một câu lệnh cần chạy và báo lỗi command not found.' },
@@ -768,6 +1186,7 @@ tar -xzf backup.tar.gz            # Giải nén gói backup.tar.gz ra lại</cod
   {
     id: 'lap-trinh-c', title: 'Lập trình C & Đa tuyến (Pthread) trên Linux', minutes: 35, level: 'Trung bình', src: 'Chương 6',
     summary: 'gcc 4 giai đoạn, cờ -Wall -Wextra -g -pthread, Makefile (Tab!), argc/argv, gdb, POSIX Thread & Mutex tránh Race Condition.',
+    analogy: 'Nếu chương trình 1 luồng giống 1 đầu bếp tự làm mọi việc thì <b>Multi-thread</b> giống 2 đầu bếp cùng làm trong một căn bếp chung (<b>dùng chung Heap &amp; biến toàn cục</b>). Để 2 người không cùng sửa chung một nồi súp làm sai công thức (<b>Race Condition</b>), người ta treo một chiếc chìa khóa <b>Mutex</b>: ai cầm chìa mới được đụng vào biến dùng chung!',
     practice: 'c-pthread',
     body: `
 <h3>1. Môi trường lập trình C &amp; 4 giai đoạn biên dịch của <code>gcc</code></h3>
@@ -831,6 +1250,7 @@ int main(void) {
 pthread_mutex_lock(&amp;khoa);
 dem++;                          // Vùng găng được bảo vệ an toàn – tại 1 thời điểm chỉ 1 thread đi qua
 pthread_mutex_unlock(&amp;khoa);</code></pre>
+` + SVG_GCC_MUTEX + `
 <ul>
 <li><b>Giữ phạm vi khóa thật ngắn &amp; Tránh Deadlock:</b> Không bao giờ giữ mutex khi đang chờ người dùng nhập hoặc thực hiện I/O dài. Khi dùng nhiều mutex (khóa A và khóa B), <b>tất cả mọi thread phải khóa theo đúng một thứ tự thống nhất</b> (luôn khóa A trước B sau) để không xảy ra <b>Deadlock (khóa chết lẫn nhau)</b>.</li>
 <li><b>Công cụ phối hợp thêm:</b> <b>Condition Variable</b> (<code>pthread_cond_wait</code> / <code>pthread_cond_signal</code>) dùng cho bài toán <i>Producer–Consumer</i> (chờ điều kiện mà không đốt 100% CPU vòng lặp rỗng), và <b>Semaphore</b> (<code>sem_wait</code> / <code>sem_post</code>) khi cần cấp phát tối đa <i>N</i> tài nguyên dùng đồng thời.</li>
@@ -848,6 +1268,53 @@ pthread_mutex_unlock(&amp;khoa);</code></pre>
         { cmd: 'make clean && make', label: 'Dọn file biên dịch cũ bằng make clean rồi dựng lại cả dự án bằng 1 lệnh make.', check: function (sh, h) { return sh.exists('/home/hocvien/code/thread_demo') && h.some(function (x) { return /\bmake\b/.test(x); }); } }
       ]
     },
+    drills: [
+      {
+        id: 'd8_easy', diff: 'easy', title: 'Bài 8.1: Biên dịch hello.c kèm cảnh báo & truyền đối số argv[1]',
+        desc: 'Vào ~/code, biên dịch hello.c với cờ -Wall thành file chạy hello, kiểm tra định dạng ELF bằng lệnh file, rồi chạy ./hello An.',
+        hints: [
+          { title: 'Hướng 1 (Dùng -Wall và -o đặt tên tệp chạy)', body: 'Chuyển sang <code>~/code</code>, dùng <code>gcc -Wall hello.c -o hello</code> rồi gõ <code>file hello</code> và <code>./hello An</code>.' },
+          { title: 'Hướng 2 (Thêm -g để sẵn sàng debug bằng gdb)', body: 'Bạn có thể thêm cờ <code>-g</code> vào lệnh <code>gcc</code>, sau đó thử gõ <code>gdb ./hello</code> để xem thông tin symbols.' }
+        ],
+        answer: 'cd ~/code && gcc -Wall -g hello.c -o hello && file hello && ./hello An',
+        expectedOut: 'hello: ELF 64-bit LSB pie executable, x86-64...\nXin chao An!',
+        explain: [
+          'Cờ <code>-o hello</code> đặt tên file thực thi đầu ra là <code>hello</code> thay cho tên mặc định <code>a.out</code>.',
+          'Chuỗi <code>An</code> truyền ngay sau <code>./hello</code> đi thẳng vào <code>argv[1]</code> của hàm <code>main(int argc, char *argv[])</code>.'
+        ],
+        check: function (sh, h) { return sh.exists('/home/hocvien/code/hello') && h.some(function (x) { return /\.\/hello\s+\S+/.test(x); }); }
+      },
+      {
+        id: 'd8_exam', diff: 'exam', title: 'Bài 8.2: Thực hành bẫy thiếu cờ -pthread & biên dịch đúng thread_demo.c',
+        desc: 'Vào ~/code, thử biên dịch thread_demo.c KHÔNG có -pthread để quan sát lỗi link, sau đó thêm -pthread biên dịch thành thread_demo và chạy thử.',
+        hints: [
+          { title: 'Hướng 1 (Quan sát lỗi link trước rồi thêm -pthread)', body: 'Chạy thử <code>gcc thread_demo.c -o thread_demo</code> sẽ báo <code>undefined reference to pthread_create</code>; thêm cờ <code>-pthread</code> để sửa.' },
+          { title: 'Hướng 2 (So sánh với bước hợp dịch -c)', body: 'Cờ <code>-c</code> biên dịch ra file đối tượng <code>.o</code> mà chưa cần link thư viện <code>-pthread</code> ở bước cuối.' }
+        ],
+        answer: 'cd ~/code && gcc -Wall -pthread thread_demo.c -o thread_demo && ./thread_demo',
+        expectedOut: 'Tong cuoi cung = 200000 (an toan nho mutex)',
+        explain: [
+          'Cờ <code>-pthread</code> báo cho cả trình biên dịch lẫn trình liên kết <code>ld</code> gắn thư viện POSIX Threads vào file chạy.',
+          'Nhờ <code>pthread_mutex_lock/unlock</code> và <code>pthread_join</code>, cả 2 luồng cộng đủ chính xác <code>200000</code> không bị Race Condition.'
+        ],
+        check: function (sh, h) { return sh.exists('/home/hocvien/code/thread_demo') && h.some(function (x) { return /-pthread/.test(x); }) && h.some(function (x) { return /thread_demo/.test(x); }); }
+      },
+      {
+        id: 'd8_hard', diff: 'hard', title: 'Bài 8.3: Tự động hóa dựng dự án với Makefile & kiểm tra mã thoát $?',
+        desc: 'Đứng tại ~/code, đọc thử Makefile, dọn sạch build cũ bằng make clean, build lại toàn bộ bằng make và chạy ./thread_demo && echo "EXIT=$?".',
+        hints: [
+          { title: 'Hướng 1 (Đọc Makefile rồi chạy make clean && make)', body: 'Dùng <code>cat Makefile</code> để quan sát biến <code>CC</code>, <code>CFLAGS</code> và thụt lề Tab; rồi chạy <code>make clean &amp;&amp; make</code>.' },
+          { title: 'Hướng 2 (Kiểm tra exit code từ return 0 của C)', body: 'Ngay sau khi chạy <code>./thread_demo</code>, in biến <code>$?</code> để thấy shell nhận được mã thoát <code>0</code> từ <code>return 0;</code> trong C.' }
+        ],
+        answer: 'cd ~/code && make clean && make && ./thread_demo && echo "EXIT=$?"',
+        expectedOut: 'rm -f hello thread_demo *.o\ngcc -Wall -Wextra -g hello.c -o hello\ngcc -Wall -Wextra -g -pthread thread_demo.c -o thread_demo\nTong cuoi cung = 200000 (an toan nho mutex)\nEXIT=0',
+        explain: [
+          '<code>make clean</code> thực thi target dọn file nhị phân cũ; <code>make</code> mặc định chạy target đầu tiên (<code>all</code>) để build lại toàn dự án.',
+          'Giá trị trả về ở cuối hàm <code>main()</code> trong C liên kết thẳng với <code>$?</code> trong shell (<code>0</code> = thành công, rất hữu ích khi viết script C gọi từ Bash).'
+        ],
+        check: function (sh, h) { return sh.exists('/home/hocvien/code/hello') && sh.exists('/home/hocvien/code/thread_demo') && h.some(function (x) { return /\bmake\s+clean/.test(x); }); }
+      }
+    ],
     quiz: [
       { q: 'Trong 4 giai đoạn biên dịch của gcc (-E, -S, -c, link), tùy chọn "-c" dừng lại ở bước nào và tạo ra tệp đuôi gì?', o: ['Chỉ chạy tiền xử lý tạo tệp .i', 'Dịch tới tệp đối tượng nhị phân (object file đuôi .o), chưa thực hiện liên kết (link)', 'Tạo thẳng tệp thực thi chạy ngay', 'Xóa mã nguồn sau khi dịch'], a: 1, why: 'gcc -c <file.c> thực hiện biên dịch ra file đối tượng (.o) để có thể ghép nhiều file .o lại ở bước link sau đó.' },
       { q: 'Khi biên dịch một chương trình C sử dụng pthread_create() trên Linux mà thiếu cờ nào thì trình liên kết (ld) sẽ báo lỗi "undefined reference to pthread_create"?', o: ['-Wall', '-O2', '-pthread', '-g'], a: 2, why: 'Thư viện POSIX Threads không được link mặc định trong libc chuẩn ở mọi hệ thống/chuẩn cũ; cần truyền cờ -pthread khi biên dịch và link.' },
@@ -865,6 +1332,7 @@ pthread_mutex_unlock(&amp;khoa);</code></pre>
   {
     id: 'van-hanh', title: 'Vận hành: gói, dịch vụ, tiến trình, lịch, log', minutes: 30, level: 'Trung bình', src: 'Chương 7',
     summary: 'dnf/apt, systemctl, ps/pgrep/top/kill, df/du/free, cron, journalctl – bộ kỹ năng quản trị cốt lõi.',
+    analogy: 'Quản trị hệ thống giống làm bác sĩ cấp cứu cho máy chủ: <b><code>systemctl status</code></b> bắt mạch xem dịch vụ còn thở không, <b><code>journalctl</code></b> đọc hồ sơ bệnh án (log), <b><code>df -h</code> / <code>free -h</code></b> kiểm tra phổi (ổ đĩa) và máu (RAM), còn <b><code>sudo systemctl start</code></b> là kích tim cho dịch vụ sống lại!',
     practice: 'cuu-dich-vu',
     body: `
 <h3>1. Quản lý phần mềm bằng Trình quản lý gói (<code>dnf</code> và <code>apt</code>)</h3>
@@ -946,6 +1414,53 @@ journalctl -p err -b          # Chỉ lọc các dòng mức độ LỖI (-p err
         { cmd: 'df -h', label: 'Kiểm tra dung lượng đĩa (df -h) và RAM khả dụng (free -h).', check: function (sh, h) { return h.some(function (x) { return /\b(df|free)\b/.test(x); }); } }
       ]
     },
+    drills: [
+      {
+        id: 'd9_easy', diff: 'easy', title: 'Bài 9.1: Khám sức khỏe ổ đĩa & RAM (df -h, free -h)',
+        desc: 'Kiểm tra dung lượng các phân vùng ổ đĩa (df -h), dung lượng từng mục ở Home (du -sh *) và bộ nhớ RAM khả dụng (free -h).',
+        hints: [
+          { title: 'Hướng 1 (Dùng bộ ba lệnh đọc tài nguyên -h)', body: 'Cờ <code>-h</code> (<i>human-readable</i>) quy đổi byte thành KB/MB/GB dễ đọc cho cả <code>df</code>, <code>du</code> và <code>free</code>.' },
+          { title: 'Hướng 2 (Kiểm tra tiến trình đang chạy)', body: 'Kết hợp thêm <code>ps aux</code> hoặc <code>pgrep -l sshd</code> để biết dịch vụ nào đang chiếm tài nguyên.' }
+        ],
+        answer: 'df -h && du -sh * && free -h',
+        expectedOut: 'Filesystem   Size  Used Avail Use%\n/dev/sda1     20G  4.2G   16G  21%\nMem: 3.8Gi  ... available 2.9Gi',
+        explain: [
+          '<code>df -h</code> xem tổng dung lượng từng phân vùng ổ cứng, còn <code>du -sh *</code> đi tìm xem thư mục nào phình to nhất.',
+          'Trong <code>free -h</code>, cột <code>available</code> mới là dung lượng RAM thực sự sẵn sàng cho ứng dụng mới (không bị nhầm do buff/cache).'
+        ],
+        check: function (sh, h) { return h.some(function (x) { return /\bdf\b/.test(x); }) && h.some(function (x) { return /\bfree\b/.test(x); }); }
+      },
+      {
+        id: 'd9_exam', diff: 'exam', title: 'Bài 9.2: Đọc nhật ký lỗi & khởi động lại dịch vụ nginx đang chết',
+        desc: 'Xem nhật ký lỗi của nginx (journalctl -u nginx -p err), bật lại dịch vụ bằng sudo systemctl start nginx và kiểm tra trạng thái gọn is-active.',
+        hints: [
+          { title: 'Hướng 1 (Theo thứ tự Log → Sudo Start → Is-active)', body: 'Đọc riêng log lỗi bằng <code>journalctl -u nginx -p err</code> rồi dùng <code>sudo</code> để start <code>nginx</code>.' },
+          { title: 'Hướng 2 (Ghi nhớ phân biệt start vs enable)', body: '<code>start</code> bật chạy ngay lúc này, còn <code>is-active</code> trả gọn chữ <code>active</code> hoặc <code>inactive</code>.' }
+        ],
+        answer: 'journalctl -u nginx -p err && sudo systemctl start nginx && systemctl is-active nginx',
+        expectedOut: '... Service stopped unexpectedly\nactive',
+        explain: [
+          'Bật/tắt dịch vụ hệ thống đòi hỏi quyền quản trị <code>sudo</code> (nếu quên <code>sudo</code> sẽ báo <i>Permission denied</i>).',
+          '<code>systemctl is-active nginx</code> trả mã thoát <code>0</code> khi đang chạy — rất tiện dùng kết hợp trong Shell script giám sát.'
+        ],
+        check: function (sh, h) { return !!(sh.services.nginx && sh.services.nginx.active) && h.some(function (x) { return /journalctl.*nginx/.test(x); }); }
+      },
+      {
+        id: 'd9_hard', diff: 'hard', title: 'Bài 9.3: Săn lỗi trên toàn bộ log & kiểm tra tiến trình pgrep',
+        desc: 'Tìm tất cả các dòng có chữ "fail" (không phân biệt hoa/thường) trong /var/log/messages, đếm tiến trình sshd đang chạy bằng pgrep -c và kiểm tra lại cổng 22, 80 với ss -tuln.',
+        hints: [
+          { title: 'Hướng 1 (Kết hợp grep -i, pgrep -c và ss -tuln)', body: 'Dùng <code>grep -i fail /var/log/messages</code> tìm dòng lỗi, <code>pgrep -c sshd</code> đếm đúng tiến trình, và <code>ss -tuln</code> xem cổng.' },
+          { title: 'Hướng 2 (Bật nginx trước nếu muốn thấy port 80)', body: 'Sau khi <code>sudo systemctl start nginx</code>, kiểm tra <code>ps aux</code> và <code>ss -tuln</code> để xác nhận dịch vụ đã mở cổng.' }
+        ],
+        answer: 'grep -i fail /var/log/messages && pgrep -c sshd && ss -tuln',
+        expectedOut: '... bind() to 0.0.0.0:80 failed ...\n1\nLISTEN ... :22 ... :80',
+        explain: [
+          '<code>pgrep -c</code> tìm chính xác theo tên tiến trình mà không bị dính lỗi đếm thừa chính tiến trình <code>grep</code> như khi dùng <code>ps aux | grep</code>.',
+          'Kết hợp <code>grep</code> log + <code>pgrep</code> + <code>ss</code> là quy trình chẩn đoán sự cố máy chủ thực tế nhanh nhất.'
+        ],
+        check: function (sh, h) { return h.some(function (x) { return /grep.*messages/.test(x); }) && h.some(function (x) { return /\bpgrep\b/.test(x); }); }
+      }
+    ],
     quiz: [
       { q: 'Sự khác biệt giữa hai lệnh "sudo systemctl start nginx" và "sudo systemctl enable nginx" là gì?', o: ['Hai lệnh hoàn toàn giống nhau', '"start" bật dịch vụ chạy ngay lúc này, còn "enable" đăng ký để dịch vụ tự động chạy mỗi khi máy chủ khởi động (boot)', '"enable" dùng để cài đặt nginx, còn "start" dùng để gỡ bỏ', '"start" không cần quyền sudo'], a: 1, why: 'start tác động lên trạng thái chạy hiện tại; enable cấu hình tự khởi động cùng hệ thống khi bật máy. Dùng "enable --now" để làm cả hai cùng lúc.' },
       { q: 'Khi kiểm tra bộ nhớ RAM bằng lệnh "free -h", bạn nên nhìn vào cột nào để biết dung lượng RAM thực tế sẵn sàng cấp cho các ứng dụng mới?', o: ['Cột free', 'Cột available', 'Cột shared', 'Cột Swap'], a: 1, why: 'Linux thường mượn RAM nhàn rỗi để làm bộ nhớ đệm (buff/cache) giúp tăng tốc đọc đĩa và sẽ trả lại ngay khi ứng dụng cần; do đó cột "available" mới phản ánh đúng lượng RAM thực sự khả dụng.' },
@@ -958,3 +1473,4 @@ journalctl -p err -b          # Chỉ lọc các dòng mức độ LỖI (-p err
     ]
   }
 ];
+})();
