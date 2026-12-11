@@ -51,11 +51,12 @@ try {
   gs.value = 'overthewire'; gs.dispatchEvent(new Event('input'));
   T('global search includes external resources', document.getElementById('gSearchOut').innerText.indexOf('Bandit') >= 0);
 
-  // lessons (3 tabs, split-lab, sandbox isolation, quiz + reset)
+  // lessons (9 lessonsCovering Ch1..Ch7, 3tabs, split-lab, quiz)
+  T('curated 9 lessons covering Ch1-Ch7', LESSONS.length === 9 && LESSONS.some(function(l){ return l.id === 'lap-trinh-c'; }));
   LESSONS.forEach(function(l){
     go('#/lesson/' + l.id);
     var v = document.getElementById('view');
-    T('lesson ' + l.id + ' h1+3tabs+quiz (8 questions)', v.querySelector('h1') && v.querySelectorAll('.lesson-tab-btn').length === 3 && l.quiz.length >= 8 && v.querySelectorAll('.qitem').length === l.quiz.length);
+    T('lesson ' + l.id + ' h1+3tabs+quiz (' + l.quiz.length + ' questions)', v.querySelector('h1') && v.querySelectorAll('.lesson-tab-btn').length === 3 && l.quiz.length >= 8 && v.querySelectorAll('.qitem').length === l.quiz.length);
     v.querySelector('[data-tab="lab"]').click();
     var mt = v.querySelectorAll('.mini-term');
     T('lesson ' + l.id + ' lab split-screen + steps', !document.getElementById('panelLab').hidden && v.querySelectorAll('.lab-steps li').length === l.lab.steps.length);
@@ -90,7 +91,8 @@ try {
     'phan-quyen': ['ls -l','chmod u+x script.sh','chmod 600 bimat.txt','chmod 700 ho-so'],
     'loc-log': ['grep ERROR log.txt > loi.txt','grep ERROR log.txt | wc -l > dem.txt'],
     'tim-nen': ['find du-an -name "*.conf" > ds-conf.txt','tar -czf backup.tar.gz du-an'],
-    'cuu-dich-vu': ['systemctl status nginx','journalctl -u nginx','sudo systemctl start nginx','systemctl is-active nginx > trang-thai.txt']
+    'cuu-dich-vu': ['systemctl status nginx','journalctl -u nginx','sudo systemctl start nginx','systemctl is-active nginx > trang-thai.txt'],
+    'c-pthread': ['cd ~/code','gcc -Wall hello.c -o hello','gcc -Wall -pthread thread_demo.c -o thread_demo','./thread_demo > kq.txt']
   };
   CHALLENGES.forEach(function(c){
     go('#/practice/' + c.id);

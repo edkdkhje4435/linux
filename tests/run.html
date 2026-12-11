@@ -79,6 +79,14 @@ t('script args $1 $# and multiline', (r('echo "#!/bin/bash" > arg.sh'), r('echo 
 t('test / [ ] builtin checks', (r('touch tf.txt'), r('[ -f tf.txt ] && echo F || echo NO').out.trim() === 'F' && r('[ -d Documents ] && echo D').out.trim() === 'D' && r('[ -z "" ] && [ 5 -gt 2 ] && [ ! -f nope ]').code === 0 && r('test -f nope').code === 1));
 t('escaped quotes in double quotes', r('echo "hi \\"linux\\""').out.trim() === 'hi "linux"');
 t('multiline run and script exit', (r('echo m1\n# skip\necho m2').out === 'm1\nm2\n') && (r('echo "echo first" > ex.sh'), r('echo "exit 2" >> ex.sh'), r('echo "echo second" >> ex.sh'), (function(){ var xr = r('bash ex.sh'); return xr.out.trim() === 'first' && xr.code === 2; })()));
+// New v4 tests (Chuong 1-6 upgrade)
+t('ln -s & file type detection', (r('echo "Hom nay hoc Linux." > g.txt'), r('ln -s g.txt link_g'), r('ls -l link_g').out.includes('-> g.txt') && r('file link_g').out.includes('symbolic link') && r('cat link_g').out.includes('Hom nay hoc Linux')));
+t('umask & groups & sudo chown', (r('umask').out.trim() === '0022' && r('groups').out.includes('wheel') && r('chown an ghichu.txt').err.includes('Operation not permitted') && r('sudo chown an:dev ghichu.txt').code === 0 && r('ls -l ghichu.txt').out.includes('an dev')));
+t('uniq -c & diff', (r('echo a > u.txt'), r('echo a >> u.txt'), r('echo b >> u.txt'), r('uniq -c u.txt').out.includes('2 a') && (r('echo x > d1.txt'), r('echo y > d2.txt'), r('diff d1.txt d2.txt').code === 1)));
+t('nmcli & firewall-cmd', (r('nmcli device status').out.includes('eth0') && r('firewall-cmd --state').out.trim() === 'running' && r('firewall-cmd --list-all').out.includes('ssh http') && r('sudo firewall-cmd --add-service=https').code === 0 && r('firewall-cmd --list-all').out.includes('https')));
+t('gcc hello.c & ./hello args', (r('cd ~/code'), r('file hello.c').out.includes('C source') && r('gcc -Wall hello.c -o hello').code === 0 && r('./hello').out.includes('Xin chao Linux C!') && r('./hello Minh').out.includes('Xin chao Minh!')));
+t('gcc missing -pthread fails cleanly', r('gcc -Wall thread_demo.c -o td_bad').err.includes('undefined reference to `pthread_create\''));
+t('gcc -pthread thread_demo & make', (r('gcc -Wall -pthread thread_demo.c -o thread_demo').code === 0 && r('./thread_demo').out.includes('200000') && r('file thread_demo').out.includes('ELF 64-bit') && r('make clean').code === 0 && !s.exists('/home/hocvien/code/thread_demo') && r('make').code === 0 && s.exists('/home/hocvien/code/thread_demo') && r('gdb ./hello').out.includes('Reading symbols')));
 LOG(fails ? fails + ' FAILED' : 'ALL PASSED');
 }catch(e){LOG('EXCEPTION',e.stack);}
 </script>

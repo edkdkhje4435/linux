@@ -62,6 +62,18 @@ window.CHEATSHEET = [
   // Trợ giúp
   { g: 'Trợ giúp', cmd: 'man', sim: true, desc: 'Sổ tay chi tiết của lệnh. q để thoát.', ex: 'man ls' },
   { g: 'Trợ giúp', cmd: 'help', sim: true, desc: 'Liệt kê các lệnh hỗ trợ trong terminal mô phỏng.', ex: 'help' },
+  { g: 'Nội dung & Lọc', cmd: 'uniq', sim: true, desc: 'Lọc các dòng trùng đứng liền nhau (thường đi sau sort). -c đếm lặp.', ex: 'sort a.txt | uniq -c' },
+  { g: 'Nội dung & Lọc', cmd: 'diff', sim: true, desc: 'So sánh khác biệt từng dòng giữa 2 tập tin.', ex: 'diff cu.txt moi.txt' },
+  { g: 'File & Thư mục', cmd: 'ln -s', sim: true, desc: 'Tạo liên kết mềm (Symbolic Link / Shortcut) tới file/thư mục đích.', ex: 'ln -s /etc/hosts ~/hosts-link' },
+  { g: 'File & Thư mục', cmd: 'file', sim: true, desc: 'Kiểm tra loại dữ liệu thật của file (text, mã nguồn C, file thực thi ELF...).', ex: 'file ~/code/hello.c' },
+  { g: 'Quyền & User', cmd: 'umask', sim: true, desc: 'Xem hoặc đặt mặt nạ quyền mặc định khi tạo file/thư mục mới.', ex: 'umask' },
+  { g: 'Quyền & User', cmd: 'groups', sim: true, desc: 'Xem danh sách các nhóm mà tài khoản hiện tại thuộc về.', ex: 'groups' },
+  { g: 'Quyền & User', cmd: 'chown', sim: true, desc: 'Đổi chủ sở hữu và nhóm sở hữu cho file/thư mục (cần sudo).', ex: 'sudo chown an:wheel baocao.txt' },
+  { g: 'Mạng & SSH', cmd: 'nmcli', sim: true, desc: 'Quản lý card mạng và cấu hình IP tĩnh qua NetworkManager trên CentOS.', ex: 'nmcli device status' },
+  { g: 'Mạng & SSH', cmd: 'firewall-cmd', sim: true, desc: 'Kiểm tra và mở cổng dịch vụ trên tường lửa firewalld của CentOS.', ex: 'firewall-cmd --list-all' },
+  { g: 'Lập trình C', cmd: 'gcc', sim: true, desc: 'Trình biên dịch C chuẩn GNU (-Wall bật cảnh báo, -g debug, -pthread đa tuyến).', ex: 'gcc -Wall -pthread thread_demo.c -o thread_demo' },
+  { g: 'Lập trình C', cmd: 'make', sim: true, desc: 'Đọc Makefile và tự động biên dịch dự án nhiều file nhanh chóng.', ex: 'make clean && make' },
+  { g: 'Lập trình C', cmd: 'gdb', sim: true, desc: 'Trình gỡ lỗi chương trình C (đặt breakpoint, soi giá trị biến).', ex: 'gdb ./hello' },
   { g: 'Trợ giúp', cmd: 'type', sim: true, desc: 'Kiểm tra một lệnh là lệnh nội bộ (builtin) hay file thực thi.', ex: 'type cd' },
   { g: 'Trợ giúp', cmd: 'clear', sim: true, desc: 'Xóa màn hình (hoặc Ctrl+L).', ex: 'clear' },
   { g: 'Trợ giúp', cmd: 'history', sim: true, desc: 'Xem lịch sử lệnh đã gõ.', ex: 'history' },
@@ -196,6 +208,26 @@ window.CHEATSHEET = [
         } }
       ],
       hints: ['Bước 1: gõ systemctl status nginx để xem triệu chứng.', 'Bước 2: bật dịch vụ cần quyền quản trị → sudo systemctl start nginx.', 'Bước 3: systemctl is-active nginx > trang-thai.txt']
+    },
+    {
+      id: 'c-pthread', title: '8. Biên dịch C & Đa tuyến (gcc / -pthread)', level: 'Thực tế', lesson: 'lap-trinh-c',
+      goal: 'Đi vào thư mục ~/code (có sẵn hello.c và thread_demo.c): (1) biên dịch hello.c thành tệp chạy hello; (2) biên dịch thread_demo.c với cờ -pthread thành tệp thread_demo; (3) chạy ./thread_demo và lưu kết quả đầu ra vào ~/code/kq.txt.',
+      setup: function () { return { tree: S.defaultTree(), cwd: '/home/hocvien' }; },
+      tasks: [
+        { t: 'Đã biên dịch tệp thực thi ~/code/hello', c: function (sh) { return sh.exists('/home/hocvien/code/hello'); } },
+        { t: 'Đã biên dịch ~/code/thread_demo với cờ -pthread (hoặc make)', c: function (sh, h) {
+          return sh.exists('/home/hocvien/code/thread_demo') && h.some(function (x) { return /-pthread|\bmake\b/.test(x); });
+        } },
+        { t: 'File ~/code/kq.txt chứa kết quả "200000" khi chạy ./thread_demo', c: function (sh) {
+          var r = sh.readFile('/home/hocvien/code/kq.txt');
+          return r != null && /200000/.test(r);
+        } }
+      ],
+      hints: [
+        'Vào thư mục: cd ~/code rồi biên dịch hello.c: gcc -Wall hello.c -o hello',
+        'Biên dịch chương trình đa tuyến bắt buộc thêm -pthread: gcc -Wall -pthread thread_demo.c -o thread_demo',
+        'Chạy và lưu đầu ra: ./thread_demo > kq.txt'
+      ]
     }
   ];
 })();

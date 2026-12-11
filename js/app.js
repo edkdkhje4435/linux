@@ -110,10 +110,10 @@
     h += '<form id="sbSearchForm" style="margin:10px 4px 6px"><input id="sbSearchInp" class="search" style="padding:6px 10px;font-size:.85rem" placeholder="🔍 Tìm bài, lệnh, lỗi… (/)" value="' + esc(lastSearchQuery) + '"></form>';
     function link(href, text, tick) { return '<a href="' + href + '" class="' + (route === href ? 'active' : '') + '">' + text + (tick ? '<span class="tick">✓</span>' : '') + '</a>'; }
     h += '<div style="display:flex;gap:4px;margin:6px 0">' + link('#/', '🏠 Trang chủ') + link('#/mindset', '🧠 Cách học') + '</div>';
-    h += '<h4>📚 Bài học cốt lõi (1 - 8)</h4>';
+    h += '<h4>📚 Bài học cốt lõi (1 - ' + LESSONS.length + ')</h4>';
     LESSONS.forEach(function (l, i) { h += link('#/lesson/' + l.id, (i + 1) + '. ' + esc(l.title.split(' (')[0]), progress.lessons[l.id]); });
-    h += '<h4>⌨️ Phòng luyện tập & Thực chiến</h4>' + link('#/practice', '🎯 7 Thử thách thực hành', CHALLENGES.every(function (c) { return progress.practice[c.id]; })) + link('#/reading', '👓 8 Bài đọc code script', READING.every(function (r) { return progress.reading[r.id]; })) + link('#/problems', '🧰 Cẩm nang 7 sự cố máy chủ') + link('#/final', '🎯 Checklist tốt nghiệp', FINAL.every(function (x, i) { return progress.final[i]; }));
-    h += '<h4>📖 Công cụ hỗ trợ</h4>' + link('#/cheatsheet', '📖 Tra cứu ~60 lệnh nhanh') + link('#/videos', '🎬 20 Video tuyển chọn') + link('#/resources', '🔗 Tài nguyên bên ngoài') + link('#/publish', '🚀 Đăng web & khóa AI');
+    h += '<h4>⌨️ Phòng luyện tập & Thực chiến</h4>' + link('#/practice', '🎯 ' + CHALLENGES.length + ' Thử thách thực hành', CHALLENGES.every(function (c) { return progress.practice[c.id]; })) + link('#/reading', '👓 ' + READING.length + ' Bài đọc code script', READING.every(function (r) { return progress.reading[r.id]; })) + link('#/problems', '🧰 Cẩm nang ' + PLAYBOOK.length + ' sự cố máy chủ') + link('#/final', '🎯 Checklist tốt nghiệp', FINAL.every(function (x, i) { return progress.final[i]; }));
+    h += '<h4>📖 Công cụ hỗ trợ</h4>' + link('#/cheatsheet', '📖 Tra cứu ~' + CHEATSHEET.length + ' lệnh nhanh') + link('#/videos', '🎬 ' + VIDEOS.length + ' Video tuyển chọn') + link('#/resources', '🔗 Tài nguyên bên ngoài') + link('#/publish', '🚀 Đăng web & khóa AI');
     sidebar.innerHTML = h;
     setSidebarOpen(false);
     var sForm = $('#sbSearchForm', sidebar), sInp = $('#sbSearchInp', sidebar);
@@ -260,20 +260,21 @@
 
     var h = '<section class="hero"><h1>Học Linux từ con số 0 🐧</h1><p>Đọc – gõ lệnh thật – tự kiểm tra – hỏi gia sư AI. Học theo lộ trình rõ ràng, bằng tiếng Việt, trên một terminal mô phỏng an toàn ngay trong trình duyệt.</p><div class="term-demo">hocvien@linux-lab:~$ ls -l\nhocvien@linux-lab:~$ cd Documents &amp;&amp; cat baocao.txt\nhocvien@linux-lab:~/Documents$ <span style="opacity:.6">▌</span></div><div class="row" style="margin-top:18px"><a class="btn" href="' + ctaHref + '">' + esc(ctaText) + '</a><a class="btn alt" style="color:#e2e8f0;border-color:#475569" href="#/practice">Vào phòng luyện tập</a><a class="btn alt" style="color:#e2e8f0;border-color:#475569" href="#/search">🔍 Tìm kiếm nhanh</a></div></section>';
     h += '<div class="row" style="justify-content:space-between;margin-top:16px"><b>Tiến độ tổng: ' + totalPct() + '%</b><span style="color:var(--muted);font-size:.88rem">Bài học: <b>' + doneL + '/' + LESSONS.length + '</b> · Thử thách: <b>' + doneC + '/' + CHALLENGES.length + '</b> · Đọc code: <b>' + doneR + '/' + READING.length + '</b></span></div><div class="pbar" style="margin:6px 0 14px"><i style="width:' + totalPct() + '%"></i></div>';
+    var totalQuizCount = LESSONS.reduce(function (s, l) { return s + (l.quiz ? l.quiz.length : 0); }, 0);
     h += '<details class="sec-fold"><summary>🧭 Cách sử dụng trang web này (Quy trình 4 bước cho người mới)</summary><div class="sec-content">' +
-      '<b>Bước 1 – Học trong 8 bài cốt lõi:</b> Mỗi bài chia gọn 3 tab: <b>1. Lý thuyết &amp; Ví dụ</b> → <b>2. Terminal gõ thử</b> → <b>3. Trắc nghiệm 8 câu</b>.<br>' +
-      '<b>Bước 2 – Luyện tay trong Phòng luyện tập:</b> Sau Bài 3, 4, 5, 7, 8, vào <a href="#/practice">7 Thử thách thực hành</a> để tự giải bài toán (hệ thống tự chấm điểm ✓).<br>' +
-      '<b>Bước 3 – Rèn phản xạ thực chiến:</b> Vào <a href="#/reading">👓 8 Bài đọc code</a> để đọc hiểu script/lệnh AI viết và <a href="#/problems">🧰 Cẩm nang 7 sự cố</a> để học cách bắt bệnh máy chủ.<br>' +
+      '<b>Bước 1 – Học trọn ' + LESSONS.length + ' bài cốt lõi (Chương 1 → Chương 7):</b> Mỗi bài chia gọn 3 tab: <b>1. Lý thuyết &amp; Ví dụ</b> → <b>2. Terminal gõ thử</b> → <b>3. Trắc nghiệm</b>.<br>' +
+      '<b>Bước 2 – Luyện tay trong Phòng luyện tập:</b> Hoàn thành <a href="#/practice">' + CHALLENGES.length + ' Thử thách thực hành</a> để tự giải bài toán (hệ thống tự chấm điểm ✓).<br>' +
+      '<b>Bước 3 – Rèn phản xạ thực chiến:</b> Vào <a href="#/reading">👓 ' + READING.length + ' Bài đọc code</a> để đọc hiểu script/code C &amp; Shell và <a href="#/problems">🧰 Cẩm nang ' + PLAYBOOK.length + ' sự cố</a> để học cách bắt bệnh máy chủ.<br>' +
       '<b>Bước 4 – Tra cứu mọi lúc:</b> Mở <a href="#/cheatsheet">📖 Tra cứu lệnh</a>, <a href="#/search">🔍 Tìm kiếm toàn trang</a> (phím tắt <kbd>/</kbd>) hoặc <a href="#/videos">🎬 Video tuyển chọn</a>.' +
       '</div></details>';
-    h += '<h3>Lộ trình 8 bài học (kèm bài thực hành tương ứng)</h3><div class="grid">';
+    h += '<h3>Lộ trình ' + LESSONS.length + ' bài học (đủ Chương 1 → Chương 6 &amp; Vận hành Chương 7)</h3><div class="grid">';
     LESSONS.forEach(function (l, i) {
       h += '<a class="card" href="#/lesson/' + l.id + '"><h4>' + (i + 1) + '. ' + esc(l.title) + '</h4><p>' + esc(l.summary) + '</p><p style="margin-top:8px"><span class="badge">' + l.level + '</span> ⏱ ' + l.minutes + ' phút ' + (progress.lessons[l.id] ? '<span class="done">✓ Xong</span>' : '') + '</p></a>';
     });
     h += '</div><h3>Trang web này có gì?</h3><div class="grid">' +
-      '<div class="card"><h4>📚 Đọc hiểu</h4><p>8 bài từ khái niệm đến shell script, kèm 8 bài luyện đọc hiểu code & lệnh do AI sinh ra.</p></div>' +
-      '<div class="card"><h4>⌨️ Terminal mô phỏng</h4><p>Gõ lệnh thật (ls, cd, chmod, grep, find, tar, df, du, ps, systemctl, ss, &amp;&amp;, ||, |…) an toàn.</p></div>' +
-      '<div class="card"><h4>✅ Tự kiểm tra</h4><p>Quiz cuối mỗi bài (64 câu) và 7 thử thách thực tế được chấm tự động theo trạng thái hệ thống.</p></div>' +
+      '<div class="card"><h4>📚 Đọc hiểu</h4><p>' + LESSONS.length + ' bài từ khái niệm đến Shell Script &amp; Lập trình C Pthread, kèm ' + READING.length + ' bài đọc hiểu code.</p></div>' +
+      '<div class="card"><h4>⌨️ Terminal mô phỏng</h4><p>Gõ lệnh thật (ls, cd, chmod, grep, find, tar, df, du, ps, systemctl, gcc, make, nmcli…) an toàn.</p></div>' +
+      '<div class="card"><h4>✅ Tự kiểm tra</h4><p>Quiz cuối mỗi bài (' + totalQuizCount + ' câu) và ' + CHALLENGES.length + ' thử thách thực tế được chấm tự động theo trạng thái hệ thống.</p></div>' +
       '<div class="card"><h4>🤖 Gia sư AI (tùy chọn)</h4><p>Gợi ý thay vì đưa đáp án ngay; tự động chuyển đổi mô hình dự phòng khi quá tải.</p></div>' +
       '<div class="card"><h4>🧠 Tư duy & Xử lý sự cố</h4><p>Cách đọc lỗi, cẩm nang 7 sự cố thực tế (đầy đĩa, quyền thư mục, dịch vụ dừng…).</p></div>' +
       '<div class="card"><h4>🛠️ Bạn làm chủ</h4><p>Mã nguồn tĩnh, sao lưu tiến độ dễ dàng, đăng lên GitHub Pages của bạn.</p></div></div>';

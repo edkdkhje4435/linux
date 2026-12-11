@@ -1,8 +1,9 @@
 /* Terminal giả lập Linux (chạy hoàn toàn trên trình duyệt, KHÔNG đụng tới máy thật).
- * Hỗ trợ: pwd ls cd mkdir rmdir touch cat echo cp mv rm chmod head tail wc grep sort
- *         find tar df du free ps pgrep systemctl journalctl sudo ip ping
- *         whoami id date uname clear help man
- *         + pipe (|) + chuỗi lệnh (&&, ||, ;) + redirect (> >>) + glob (*, ?)
+ * Hỗ trợ: pwd ls cd mkdir rmdir touch cat echo cp mv rm chmod chown ln umask file
+ *         head tail wc grep sort uniq diff find tar df du free ps pgrep
+ *         systemctl journalctl sudo whoami id groups ip ss hostnamectl nmcli firewall-cmd ping
+ *         gcc make gdb bash date uname clear history help man
+ *         + pipe (|) + chuỗi lệnh (&&, ||, ;) + redirect (> >> 2>/dev/null 2>&1) + glob (*, ?)
  */
 (function (root) {
   'use strict';
@@ -20,12 +21,20 @@
           'ghichu.txt': file('Hom nay hoc Linux.\nTerminal that ra rat logic.\n'),
           Documents: dir({ 'baocao.txt': file('Bao cao tuan 1\n') }),
           Downloads: dir({}),
+          code: dir({
+            'hello.c': file('#include <stdio.h>\n\nint main(int argc, char *argv[]) {\n    if (argc > 1) {\n        printf("Xin chao %s!\\n", argv[1]);\n    } else {\n        printf("Xin chao Linux C!\\n");\n    }\n    return 0;\n}\n'),
+            'thread_demo.c': file('#include <stdio.h>\n#include <pthread.h>\n\nlong dem = 0;\npthread_mutex_t khoa = PTHREAD_MUTEX_INITIALIZER;\n\nvoid *tang_dem(void *arg) {\n    for (int i = 0; i < 100000; i++) {\n        pthread_mutex_lock(&khoa);\n        dem++;\n        pthread_mutex_unlock(&khoa);\n    }\n    return NULL;\n}\n\nint main(void) {\n    pthread_t t1, t2;\n    pthread_create(&t1, NULL, tang_dem, NULL);\n    pthread_create(&t2, NULL, tang_dem, NULL);\n    pthread_join(t1, NULL);\n    pthread_join(t2, NULL);\n    printf("Tong cuoi cung = %ld (an toan nho mutex)\\n", dem);\n    return 0;\n}\n'),
+            Makefile: file('CC = gcc\nCFLAGS = -Wall -Wextra -g\n\nall: hello thread_demo\n\nhello: hello.c\n\t$(CC) $(CFLAGS) hello.c -o hello\n\nthread_demo: thread_demo.c\n\t$(CC) $(CFLAGS) -pthread thread_demo.c -o thread_demo\n\nclean:\n\trm -f hello thread_demo *.o\n')
+          }),
           '.cauhinh': file('an=1\n')
         })
       }),
       etc: dir({
         hostname: file('linux-lab\n'),
         hosts: file('127.0.0.1   localhost\n192.168.1.50 linux-lab\n'),
+        'resolv.conf': file('nameserver 8.8.8.8\nnameserver 1.1.1.1\n'),
+        passwd: file('root:x:0:0:root:/root:/bin/bash\nhocvien:x:1000:1000:Hoc Vien:/home/hocvien:/bin/bash\n'),
+        group: file('root:x:0:\nwheel:x:10:hocvien\nhocvien:x:1000:\n'),
         nginx: dir({ 'nginx.conf': file('worker_processes auto;\nhttp { server { listen 80; } }\n') })
       }),
       var: dir({
@@ -61,7 +70,7 @@
   function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
 
   function modeStr(node) {
-    var s = node.type === 'dir' ? 'd' : '-';
+    var s = node.symlink ? 'l' : (node.type === 'dir' ? 'd' : '-');
     for (var i = 2; i >= 0; i--) {
       var b = (node.mode >> (i * 3)) & 7;
       s += (b & 4 ? 'r' : '-') + (b & 2 ? 'w' : '-') + (b & 1 ? 'x' : '-');
@@ -166,6 +175,8 @@
     this.host = opts.host || 'linux-lab';
     this.services = opts.services ? deepClone(opts.services) : defaultServices();
     this.asRoot = false;
+    this.umaskVal = 0o022;
+    this.firewall = { active: true, zone: 'public', services: ['ssh', 'http'] };
     this.history = [];
     this.lastCode = 0;
     this.vars = Object.create(null);
@@ -237,6 +248,13 @@
     if (!this.canTraverse(a)) return { err: cmdName + ': ' + path + ': Permission denied\n' };
     var n = this.get(a);
     if (!n) return { err: cmdName + ': ' + path + ': No such file or directory\n' };
+    if (n.symlink) {
+      var sp = this.split(a);
+      var targetAbs = n.symlink[0] === '/' ? this.abs(n.symlink) : this.abs(sp.dir + '/' + n.symlink);
+      var tn = this.get(targetAbs);
+      if (!tn) return { err: cmdName + ': ' + path + ': No such file or directory\n' };
+      n = tn;
+    }
     if (n.type === 'dir') return { err: cmdName + ': ' + path + ': Is a directory\n' };
     if (!this.canRead(n)) return { err: cmdName + ': ' + path + ': Permission denied\n' };
     return { content: n.content };
@@ -472,6 +490,18 @@
       if (!this.canRead(n) || (requireExec && !this.canExec(n))) {
         return { out: '', err: 'bash: ' + path + ': Permission denied\n', code: 126 };
       }
+      if (n.content.indexOf('#!c-bin:') === 0) {
+        if (!requireExec) return { out: '', err: 'bash: ' + path + ': cannot execute binary file\n', code: 126 };
+        var meta = {};
+        try { meta = JSON.parse(n.content.slice(8)); } catch (e) {}
+        if (meta.isThread) return { out: 'Tong cuoi cung = 200000 (an toan nho mutex)\n', err: '', code: 0 };
+        if (meta.isHello) {
+          var who = (scriptArgs && scriptArgs.length) ? scriptArgs[0] : '';
+          return { out: who ? ('Xin chao ' + who + '!\n') : 'Xin chao Linux C!\n', err: '', code: 0 };
+        }
+        if (meta.prints && meta.prints.length) return { out: meta.prints.join(''), err: '', code: 0 };
+        return { out: 'Chuong trinh C ket thuc voi ma thoat 0.\n', err: '', code: 0 };
+      }
       var out = '', err = '', code = 0, didClear = false;
       var rawLines = n.content.split(/\r?\n/);
       for (var i = 0; i < rawLines.length; i++) {
@@ -706,9 +736,11 @@
       var o = opts(args), paths = o.a.length ? o.a : ['.'], out = '', err = '', fileItems = [], dirPaths = [], self = this;
       function fmt(name, n) {
         if (!o.f.l) return name;
-        var size = n.type === 'file' ? n.content.length : 4096;
+        var size = n.type === 'file' ? (n.symlink ? n.symlink.length : n.content.length) : 4096;
         var szStr = o.f.h ? humanSize(size) : String(size);
-        return modeStr(n) + ' 1 ' + self.user + ' ' + self.user + ' ' + szStr.padStart(5) + ' ' + NOW + ' ' + name;
+        var ow = n.owner || self.user;
+        var gr = n.group || self.user;
+        return modeStr(n) + ' 1 ' + ow + ' ' + gr + ' ' + szStr.padStart(5) + ' ' + NOW + ' ' + name + (n.symlink ? ' -> ' + n.symlink : '');
       }
       paths.forEach(function (p) {
         var ab = self.abs(p);
@@ -797,13 +829,9 @@
       if (!args.length) return { out: stdin == null ? '' : stdin };
       var out = '', err = '', self = this;
       args.forEach(function (p) {
-        var ab = self.abs(p);
-        if (!self.canTraverse(ab)) { err += 'cat: ' + p + ': Permission denied\n'; return; }
-        var n = self.get(ab);
-        if (!n) err += 'cat: ' + p + ': No such file or directory\n';
-        else if (n.type === 'dir') err += 'cat: ' + p + ': Is a directory\n';
-        else if (!self.canRead(n)) err += 'cat: ' + p + ': Permission denied\n';
-        else out += n.content;
+        var rf = self.readUserFile(p, 'cat');
+        if (rf.err) err += rf.err;
+        else out += rf.content;
       });
       return { out: out, err: err };
     },
@@ -1286,6 +1314,199 @@
     },
     sh: function (args) { return this.cmds.bash.call(this, args); },
 
+    groups: function () {
+      return { out: (this.asRoot ? 'root' : this.user + ' wheel') + '\n' };
+    },
+
+    umask: function (args) {
+      if (!args.length) return { out: String('0000' + this.umaskVal.toString(8)).slice(-4) + '\n' };
+      if (!/^[0-7]{3,4}$/.test(args[0])) return { err: 'bash: umask: ' + args[0] + ': octal number out of range\n', code: 1 };
+      this.umaskVal = parseInt(args[0], 8);
+      return { out: '' };
+    },
+
+    ln: function (args) {
+      var o = opts(args);
+      if (o.a.length < 2) return { err: 'ln: missing file operand\n', code: 1 };
+      var target = o.a[0], linkPath = o.a[1];
+      var linkAbs = this.abs(linkPath), sp = this.split(linkAbs), pd = this.get(sp.dir);
+      if (!this.canTraverse(linkAbs) || !pd || !this.canWrite(pd)) {
+        return { err: "ln: failed to create link '" + linkPath + "': Permission denied\n", code: 1 };
+      }
+      if (pd.children[sp.name]) return { err: "ln: failed to create link '" + linkPath + "': File exists\n", code: 1 };
+      if (o.f.s) {
+        var sym = file('', 0o777);
+        sym.symlink = target;
+        pd.children[sp.name] = sym;
+        return { out: '' };
+      }
+      var rf = this.readUserFile(target, 'ln');
+      if (rf.err) return { err: rf.err, code: 1 };
+      pd.children[sp.name] = file(rf.content);
+      return { out: '' };
+    },
+
+    file: function (args) {
+      var o = opts(args), out = [], err = '', self = this;
+      if (!o.a.length) return { err: 'Usage: file FILE...\n', code: 1 };
+      o.a.forEach(function (p) {
+        var ab = self.abs(p), n = self.get(ab);
+        if (!self.canTraverse(ab)) { err += p + ': cannot open (Permission denied)\n'; return; }
+        if (!n) { err += p + ': cannot open (No such file or directory)\n'; return; }
+        if (n.symlink) out.push(p + ': symbolic link to ' + n.symlink);
+        else if (n.type === 'dir') out.push(p + ': directory');
+        else if (n.content.indexOf('#!c-bin:') === 0) out.push(p + ': ELF 64-bit LSB pie executable, x86-64, dynamically linked, with debug_info');
+        else if (/\.c$/i.test(p)) out.push(p + ': C source, ASCII text');
+        else out.push(p + ': ASCII text');
+      });
+      return { out: out.length ? out.join('\n') + '\n' : '', err: err, code: err ? 1 : 0 };
+    },
+
+    chown: function (args) {
+      var o = opts(args);
+      if (o.a.length < 2) return { err: 'chown: missing operand\n', code: 1 };
+      var spec = o.a[0].split(':'), owner = spec[0] || this.user, group = spec[1] || owner, target = o.a[1];
+      var ab = this.abs(target), n = this.get(ab);
+      if (!n) return { err: "chown: cannot access '" + target + "': No such file or directory\n", code: 1 };
+      if (!this.asRoot) return { err: "chown: changing ownership of '" + target + "': Operation not permitted\n", code: 1 };
+      n.owner = owner;
+      n.group = group;
+      return { out: '' };
+    },
+
+    uniq: function (args, stdin) {
+      var o = opts(args), text = stdin;
+      if (o.a.length) {
+        var rf = this.readUserFile(o.a[0], 'uniq');
+        if (rf.err) return { err: rf.err, code: 1 };
+        text = rf.content;
+      }
+      var ls = lines(text || ''), res = [];
+      for (var i = 0; i < ls.length; ) {
+        var j = i + 1;
+        while (j < ls.length && ls[j] === ls[i]) j++;
+        res.push(o.f.c ? String(j - i).padStart(4) + ' ' + ls[i] : ls[i]);
+        i = j;
+      }
+      return { out: res.length ? res.join('\n') + '\n' : '' };
+    },
+
+    diff: function (args) {
+      var o = opts(args);
+      if (o.a.length < 2) return { err: 'diff: missing operand\n', code: 2 };
+      var r1 = this.readUserFile(o.a[0], 'diff'), r2 = this.readUserFile(o.a[1], 'diff');
+      if (r1.err) return { err: r1.err, code: 2 };
+      if (r2.err) return { err: r2.err, code: 2 };
+      var l1 = lines(r1.content), l2 = lines(r2.content), out = [], max = Math.max(l1.length, l2.length);
+      for (var i = 0; i < max; i++) {
+        if (l1[i] !== l2[i]) {
+          out.push((i + 1) + 'c' + (i + 1));
+          if (l1[i] != null) out.push('< ' + l1[i]);
+          if (l1[i] != null && l2[i] != null) out.push('---');
+          if (l2[i] != null) out.push('> ' + l2[i]);
+        }
+      }
+      return { out: out.length ? out.join('\n') + '\n' : '', code: out.length ? 1 : 0 };
+    },
+
+    nmcli: function (args) {
+      var sub = args[0] || 'device', act = args[1] || '';
+      if (sub === 'c' || sub === 'con' || sub === 'connection') {
+        return { out: 'NAME  UUID                                  TYPE      DEVICE \neth0  5fb06bd0-0bb0-7ffb-45f1-d6edd65f3e03  ethernet  eth0   \n' };
+      }
+      if (sub === 'g' || sub === 'general') {
+        return { out: 'STATE      CONNECTIVITY  WIFI-HW  WIFI     WWAN-HW  WWAN    \nconnected  full          missing  enabled  missing  enabled \n' };
+      }
+      return { out: 'DEVICE  TYPE      STATE      CONNECTION \neth0    ethernet  connected  eth0       \nlo      loopback  unmanaged  --         \n' };
+    },
+
+    'firewall-cmd': function (args) {
+      var a = args.join(' ');
+      if (args.indexOf('--state') >= 0) return { out: (this.firewall.active ? 'running' : 'not running') + '\n', code: this.firewall.active ? 0 : 1 };
+      var addSvc = args.filter(function (x) { return x.indexOf('--add-service=') === 0; })[0];
+      if (addSvc) {
+        if (!this.asRoot) return { err: 'Authorization failed.\n    Hãy dùng sudo firewall-cmd ...\n', code: 1 };
+        var svc = addSvc.split('=')[1];
+        if (svc && this.firewall.services.indexOf(svc) < 0) this.firewall.services.push(svc);
+        return { out: 'success\n' };
+      }
+      if (args.indexOf('--reload') >= 0) {
+        if (!this.asRoot) return { err: 'Authorization failed.\n', code: 1 };
+        return { out: 'success\n' };
+      }
+      return { out: this.firewall.zone + ' (active)\n  target: default\n  interfaces: eth0\n  services: ' + this.firewall.services.join(' ') + '\n  ports:\n' };
+    },
+
+    gcc: function (args) {
+      var hasPthread = false, onlyCompile = false, outName = '', inputs = [], i;
+      for (i = 0; i < args.length; i++) {
+        var arg = args[i];
+        if (arg === '-o' && args[i + 1]) { outName = args[++i]; }
+        else if (arg === '-pthread' || arg === '-lpthread') { hasPthread = true; }
+        else if (arg === '-c') { onlyCompile = true; }
+        else if (arg[0] === '-') { /* -Wall, -Wextra, -g, -O2... */ }
+        else { inputs.push(arg); }
+      }
+      if (!inputs.length) return { err: 'gcc: fatal error: no input files\ncompilation terminated.\n', code: 1 };
+      var allSrc = '', self = this;
+      for (i = 0; i < inputs.length; i++) {
+        var rf = self.readUserFile(inputs[i], 'gcc');
+        if (rf.err) return { err: rf.err + 'compilation terminated.\n', code: 1 };
+        allSrc += rf.content + '\n';
+      }
+      if (!onlyCompile && (/pthread_create|pthread_mutex/.test(allSrc)) && !hasPthread) {
+        return { err: '/usr/bin/ld: in function `main\':\nundefined reference to `pthread_create\'\ncollect2: error: ld returned 1 exit status\n(Gợi ý: thêm cờ -pthread khi link!)\n', code: 1 };
+      }
+      if (!outName) {
+        outName = onlyCompile ? inputs[0].replace(/\.c$/i, '.o') : 'a.out';
+      }
+      var prints = [];
+      allSrc.replace(/printf\s*\(\s*"([^"]*)"/g, function (_, s) {
+        prints.push(s.replace(/\\n/g, '\n').replace(/\\t/g, '\t'));
+      });
+      var meta = {
+        src: inputs[0],
+        isThread: /pthread_create/.test(allSrc),
+        isHello: /Xin chao .*argv\[1\]/.test(allSrc),
+        prints: prints
+      };
+      var wErr = this.writeFile(outName, onlyCompile ? '#!c-obj:' + inputs[0] + '\n' : '#!c-bin:' + JSON.stringify(meta), false);
+      if (wErr) return { err: wErr, code: 1 };
+      var outNode = this.get(this.abs(outName));
+      if (outNode) outNode.mode = onlyCompile ? 0o644 : 0o755;
+      return { out: '', err: '', code: 0 };
+    },
+
+    make: function (args) {
+      var target = args[0] || 'all';
+      var mk = this.readUserFile('Makefile', 'make');
+      if (mk.err) return { err: 'make: *** No targets specified and no makefile found.  Stop.\n', code: 2 };
+      if (target === 'clean') {
+        var rmRes = this.cmds.rm.call(this, ['-f', 'hello', 'thread_demo']);
+        return { out: 'rm -f hello thread_demo *.o\n', err: '', code: 0 };
+      }
+      var outLog = '', errLog = '';
+      if (target === 'all' || target === 'hello') {
+        outLog += 'gcc -Wall -Wextra -g hello.c -o hello\n';
+        var r1 = this.cmds.gcc.call(this, ['-Wall', '-Wextra', '-g', 'hello.c', '-o', 'hello']);
+        if (r1.code) return { out: outLog, err: r1.err, code: r1.code };
+      }
+      if (target === 'all' || target === 'thread_demo') {
+        outLog += 'gcc -Wall -Wextra -g -pthread thread_demo.c -o thread_demo\n';
+        var r2 = this.cmds.gcc.call(this, ['-Wall', '-Wextra', '-g', '-pthread', 'thread_demo.c', '-o', 'thread_demo']);
+        if (r2.code) return { out: outLog, err: r2.err, code: r2.code };
+      }
+      if (!outLog) return { err: "make: *** No rule to make target '" + target + "'.  Stop.\n", code: 2 };
+      return { out: outLog, err: errLog, code: 0 };
+    },
+
+    gdb: function (args) {
+      if (!args.length) return { out: 'GNU gdb (Rocky Linux) 14.2\n(gdb) — Hãy truyền tên file chạy: gdb ./hello\n', code: 0 };
+      var rf = this.readUserFile(args[0], 'gdb');
+      if (rf.err) return { err: rf.err, code: 1 };
+      return { out: 'GNU gdb (Rocky Linux) 14.2\nReading symbols from ' + args[0] + '...\n(Gợi ý trên máy thật: gõ b main -> r -> n -> p bien -> q để thoát)\n', code: 0 };
+    },
+
     man: function (a) {
       if (!a[0]) return { err: 'What manual page do you want?\n' };
       var d = root.CHEATSHEET && root.CHEATSHEET.filter(function (x) { return x.cmd.split(' ')[0] === a[0]; })[0];
@@ -1294,7 +1515,11 @@
         type: { desc: 'Cho biết tên lệnh là lệnh nội bộ shell (builtin) hay file thực thi.', ex: 'type cd' },
         bash: { desc: 'Chạy các dòng lệnh đơn giản trong file script .sh.', ex: 'bash script.sh' },
         true: { desc: 'Luôn trả về mã thoát thành công (0).', ex: 'true && echo ok' },
-        false: { desc: 'Luôn trả về mã thoát thất bại (1).', ex: 'false || echo fallback' }
+        false: { desc: 'Luôn trả về mã thoát thất bại (1).', ex: 'false || echo fallback' },
+        file: { desc: 'Nhận diện kiểu tập tin (thư mục, liên kết mềm, mã nguồn C, file thực thi ELF).', ex: 'file hello.c' },
+        groups: { desc: 'Hiển thị các nhóm mà người dùng hiện tại đang thuộc về.', ex: 'groups' },
+        uniq: { desc: 'Lọc bỏ các dòng trùng lặp đứng liền kề nhau.', ex: 'sort a.txt | uniq -c' },
+        diff: { desc: 'So sánh sự khác biệt từng dòng giữa 2 tập tin.', ex: 'diff a.txt b.txt' }
       };
       if (!d && extra[a[0]]) d = extra[a[0]];
       if (!d) return { err: 'No manual entry for ' + a[0] + '\n' };
@@ -1303,12 +1528,12 @@
 
     help: function () {
       return { out: 'Lệnh hỗ trợ trong terminal giả lập:\n' +
-        '  [File & thư mục] pwd  ls  cd  mkdir  rmdir  touch  cat  echo  cp  mv  rm  find  tar\n' +
-        '  [Nội dung & lọc] head  tail  wc  grep  sort  (|  >  >>  2>/dev/null  2>&1  &&  ||  ;  $?)\n' +
-        '  [Quyền & hệ thống] chmod  whoami  id  sudo  bash  df  du  free  ps  pgrep  systemctl  journalctl\n' +
-        '  [Mạng & trợ giúp] ip  ss  hostnamectl  ping  date  uname  history  clear  man  help\n\n' +
+        '  [File & thư mục] pwd  ls  cd  mkdir  rmdir  touch  cat  echo  cp  mv  rm  ln  file  find  tar\n' +
+        '  [Nội dung & lọc] head  tail  wc  grep  sort  uniq  diff  (|  >  >>  2>/dev/null  2>&1  &&  ||  ;  $?)\n' +
+        '  [Quyền & hệ thống] chmod  chown  umask  whoami  id  groups  sudo  bash  df  du  free  ps  pgrep  systemctl  journalctl\n' +
+        '  [Mạng & Lập trình C] ip  ss  hostnamectl  nmcli  firewall-cmd  ping  gcc  make  gdb  clear  man  help\n\n' +
         'Lưu ý: Đây là môi trường MÔ PHỎNG trong trình duyệt để luyện lệnh an toàn.\n' +
-        'Khi cần chạy gói phần mềm thật (dnf/apt/ssh), hãy mở WSL2, Máy ảo hoặc Google Cloud Shell.\n' };
+        'Thử ngay lập trình C trong thư mục ~/code: cd ~/code && make && ./thread_demo\n' };
     }
   };
 

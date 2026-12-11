@@ -51,6 +51,15 @@ window.LESSONS = [
 </ol>
 <div class="warn"><b>Quy tắc vàng cho người mới:</b> Luôn đăng nhập bằng tài khoản người dùng thường và dùng <code>sudo</code> khi cần quyền quản trị; không đăng nhập trực tiếp bằng tài khoản <code>root</code> để làm việc hằng ngày.</div>
 
+<h3>6. Bốn quyền tự do Open Source, Kiến trúc Kernel &amp; Chuỗi khởi động (Chuẩn Chương 1)</h3>
+<ul>
+<li><b>4 quyền tự do theo chuẩn GNU (Số 0 → 3):</b> (0) <i>Chạy</i> chương trình cho mọi mục đích; (1) <i>Nghiên cứu &amp; sửa đổi</i> mã nguồn; (2) <i>Phân phối lại</i> bản sao gốc; (3) <i>Phân phối</i> phiên bản bạn đã sửa cho cộng đồng.</li>
+<li><b>Nhóm giấy phép hay gặp:</b> <b>GPL (Copyleft)</b> buộc mã sửa đổi phân phối ra cũng phải mở nguồn theo GPL (Kernel Linux dùng GPLv2); còn <b>MIT / BSD / Apache 2.0 (Permissive)</b> cho phép nhúng cả vào sản phẩm thương mại đóng miễn giữ ghi công.</li>
+<li><b>User mode vs Kernel mode:</b> Chương trình bạn mở chạy ở <i>User mode</i> (bị cô lập an toàn; hỏng chỉ tắt app đó). Để đọc đĩa hay gửi gói mạng, app phải xin qua <b>System Call</b> xuống <i>Kernel mode</i>. <b>6 phân hệ cốt lõi của Kernel:</b> Quản lý tiến trình, Quản lý bộ nhớ (RAM/ảo), Hệ thống tập tin ảo (VFS), Ngăn xếp mạng, Trình điều khiển thiết bị (Drivers) và Giao tiếp liên tiến trình (IPC).</li>
+<li><b>Chuỗi bật máy &amp; Khái niệm cài máy ảo:</b> Nguồn điện → <b>BIOS/UEFI</b> kiểm tra phần cứng → bộ nạp khởi động <b>GRUB</b> chọn Kernel → nạp <b>Kernel + initramfs</b> → khởi chạy tiến trình số 1 <b><code>systemd</code></b> mở dịch vụ &amp; màn hình đăng nhập. Trước khi cài máy ảo từ file ảnh <code>.iso</code>, luôn kiểm tra mã băm <code>sha256sum</code>; phân vùng <b>Swap</b> đóng vai trò RAM phụ trên đĩa; và mọi ổ đĩa phụ phải được <b>mount</b> vào một thư mục trên cây <code>/</code> mới đọc/ghi được.</li>
+<li><b>Inode, Journal &amp; Filesystem trên CentOS:</b> Mỗi file gồm <b>Superblock</b> (thông tin tổng phân vùng), <b>Inode</b> (siêu dữ liệu: quyền, chủ sở hữu, kích thước, con trỏ tới dữ liệu — <i>không</i> chứa tên file!) và <b>Data block</b> (nội dung). Nhờ có <b>Journal (nhật ký ghi trước)</b> ở <code>ext3/ext4</code> và <b>XFS</b> (mặc định trên CentOS 7/8/9, Rocky Linux), hệ thống phục hồi cực nhanh khi mất điện đột ngột.</li>
+</ul>
+
 <div class="tip"><b>🧭 Bước tiếp theo sau Bài 1:</b>
 <br>1. Sang tab <b>2. Terminal gõ thử</b> ngay phía trên để chạy 3 lệnh khám phá thư mục gốc <code>/</code>, <code>/etc</code> và <code>/var/log</code>.
 <br>2. Làm <b>8 câu trắc nghiệm</b> ở tab <b>3. Trắc nghiệm</b> (đạt 8/8 bài học tự động đánh dấu hoàn thành ✓).</div>`,
@@ -70,7 +79,9 @@ window.LESSONS = [
       { q: 'Khi một dịch vụ bị lỗi, quản trị viên thường vào thư mục nào để đọc các file nhật ký (log) của hệ thống?', o: ['/var/log', '/usr/bin', '/home/log', '/root'], a: 0, why: 'Thư mục /var/log là nơi lưu trữ các tập tin nhật ký hoạt động và báo lỗi của hệ thống.' },
       { q: 'Sự khác biệt phổ biến nhất khi sử dụng dòng lệnh giữa nhánh Red Hat (CentOS/Rocky/Alma) và nhánh Debian (Ubuntu) là gì?', o: ['Lệnh ls và cd viết hoàn toàn khác nhau', 'Trình quản lý gói cài đặt phần mềm (dnf/yum so với apt)', 'Ubuntu không có thư mục /etc', 'Rocky Linux không phân biệt chữ hoa/thường'], a: 1, why: 'Các lệnh cơ bản gần như giống hệt nhau; điểm khác biệt chính là trình quản lý gói: họ Red Hat dùng dnf/yum (.rpm), còn họ Debian/Ubuntu dùng apt (.deb).' },
       { q: 'Ký hiệu "~" (dấu ngã) trên Linux là viết tắt của thư mục nào?', o: ['Thư mục gốc /', 'Thư mục cá nhân của người dùng hiện tại (ví dụ /home/hocvien)', 'Thư mục chứa file tạm /tmp', 'Thư mục cấu hình /etc'], a: 1, why: 'Dấu "~" luôn đại diện cho thư mục nhà (Home directory) của tài khoản bạn đang đăng nhập.' },
-      { q: 'Cách an toàn nhất khi bạn muốn thử nghiệm một câu lệnh nguy hiểm hoặc chỉnh sửa sâu hệ thống trong lúc học là gì?', o: ['Chạy thẳng trên máy tính chính bằng tài khoản root', 'Thử trên Terminal mô phỏng hoặc chụp Snapshot trên máy ảo trước khi chạy', 'Tắt phần mềm diệt virus rồi chạy', 'Thêm chữ force vào mọi câu lệnh'], a: 1, why: 'Terminal mô phỏng không ảnh hưởng máy thật, còn Snapshot trên máy ảo giúp bạn khôi phục lại trạng thái máy chỉ trong vài giây nếu lỡ làm hỏng.' }
+      { q: 'Cách an toàn nhất khi bạn muốn thử nghiệm một câu lệnh nguy hiểm hoặc chỉnh sửa sâu hệ thống trong lúc học là gì?', o: ['Chạy thẳng trên máy tính chính bằng tài khoản root', 'Thử trên Terminal mô phỏng hoặc chụp Snapshot trên máy ảo trước khi chạy', 'Tắt phần mềm diệt virus rồi chạy', 'Thêm chữ force vào mọi câu lệnh'], a: 1, why: 'Terminal mô phỏng không ảnh hưởng máy thật, còn Snapshot trên máy ảo giúp bạn khôi phục lại trạng thái máy chỉ trong vài giây nếu lỡ làm hỏng.' },
+      { q: 'Trong quá trình khởi động Linux chuẩn hiện đại, trình nạp khởi động (Bootloader) tên là gì và tiến trình đầu tiên (PID 1) được Kernel gọi chạy sau đó là gì?', o: ['cmd.exe và explorer.exe', 'GRUB nạp Kernel/initramfs, sau đó chạy tiến trình systemd (PID 1)', 'apt và bash', 'mount và swap'], a: 1, why: 'Chuỗi khởi động chuẩn: BIOS/UEFI -> GRUB -> Kernel + initramfs -> systemd (PID 1) chịu trách nhiệm bật toàn bộ dịch vụ hệ thống.' },
+      { q: 'Vì sao các bản CentOS / Rocky Linux / RHEL hiện đại mặc định dùng hệ thống tập tin XFS hoặc ext4 (đều có Journal)?', o: ['Vì không phân biệt chữ HOA và thường', 'Nhờ cơ chế Journal (ghi nháp giao dịch trước khi ghi chính thức), hệ thống tránh hỏng cấu trúc đĩa và phục hồi rất nhanh khi mất điện đột ngột', 'Vì không cần gắn (mount) vào cây thư mục /', 'Để chạy trực tiếp file .exe của Windows'], a: 1, why: 'Cả ext4 và XFS đều là journaling filesystem; riêng XFS xử lý rất tốt file dung lượng lớn và khối lượng I/O cao trên máy chủ CentOS/RHEL.' }
     ]
   },
 
@@ -357,6 +368,19 @@ hocvien@linux-lab:~$ grep ERROR log.txt | wc -l
 # Lưu toàn bộ các dòng lỗi tìm được sang một file riêng tên là loi.txt:
 hocvien@linux-lab:~$ grep ERROR log.txt > loi.txt</code></pre>
 
+<details class="sec-fold">
+<summary>🗂️ 5. Kiểu tập tin, Inode – Hard/Soft Link (<code>ln</code>), <code>find</code>, <code>sort/uniq/diff</code> &amp; Chuyển hướng đầy đủ (Chuẩn Chương 2)</summary>
+<div class="sec-content">
+<ul>
+<li><b>7 kiểu file khi nhìn ký tự đầu của <code>ls -l</code>:</b> <code>-</code> (file thường), <code>d</code> (thư mục), <code>l</code> (liên kết mềm / symlink), <code>c</code> (thiết bị ký tự như <code>/dev/null</code>), <code>b</code> (thiết bị khối như <code>/dev/sda</code>), <code>p</code> (FIFO/pipe), <code>s</code> (socket). Dùng lệnh <code>file ten_file</code> để nhận diện đúng định dạng bất kể đuôi mở rộng!</li>
+<li><b>Hard Link vs Soft Link (Symbolic Link):</b> Dùng <code>ln goc.txt lien_ket</code> tạo <b>Hard Link</b> cùng trỏ vào một số Inode (xóa file gốc file liên kết vẫn đọc được dữ liệu). Dùng <code>ln -s goc.txt loi_tat</code> tạo <b>Soft Link</b> trỏ theo tên đường dẫn giống Shortcut (có thể trỏ sang thư mục và sang phân vùng khác; nếu xóa file gốc sẽ thành link gãy).</li>
+<li><b>Tự tra cứu không cần Google:</b> <code>man ls</code> mở sổ tay chi tiết (bấm <code>/tu_khoa</code> để tìm, <code>q</code> để thoát) hoặc gõ <code>ls --help</code> để xem tóm tắt các cờ.</li>
+<li><b>Chuyển hướng &amp; Trích dẫn chuẩn Bash:</b> <code>&gt;</code> ghi đè stdout, <code>&gt;&gt;</code> ghi nối, <code>2&gt;/dev/null</code> ẩn thông báo lỗi (stderr), <code>2&gt;&amp;1</code> gộp stderr chung luồng với stdout. Nháy đơn <code>'...'</code> khóa cứng mọi ký tự (kể cả <code>$HOME</code>), còn nháy kép <code>"..."</code> giữ khoảng trắng nhưng vẫn bung biến và <code>$(lệnh)</code>.</li>
+<li><b>Bộ lọc mở rộng đi cùng <code>find</code> &amp; <code>tar</code>:</b> <code>sort file | uniq -c</code> đếm tần suất dòng trùng (lưu ý <code>uniq</code> chỉ gộp dòng trùng <i>đứng cạnh nhau</i> nên phải <code>sort</code> trước!); <code>diff file1 file2</code> so sánh khác biệt từng dòng; <code>tar -czf goi.tar.gz thu_muc</code> nén sao lưu.</li>
+</ul>
+</div>
+</details>
+
 <div class="tip"><b>🧭 Bước tiếp theo sau Bài 4:</b>
 <br>1. Sang tab <b>2. Terminal gõ thử</b> để tự tạo file log và lọc bằng <code>grep ... | wc -l</code>.
 <br>2. Làm <b>8 câu trắc nghiệm</b> ở tab <b>3. Trắc nghiệm</b>, rồi chinh phục 3 thử thách: <a href="#/practice/tao-file">Tạo – sao chép</a>, <a href="#/practice/don-dep">Dọn dẹp</a>, <a href="#/practice/loc-log">Săn lỗi trong log</a>.</div>`,
@@ -377,7 +401,9 @@ hocvien@linux-lab:~$ grep ERROR log.txt > loi.txt</code></pre>
       { q: 'Khi muốn tạo liền một mạch chuỗi thư mục lồng nhau "mkdir -p a/b/c", tùy chọn "-p" (parents) có tác dụng gì?', o: ['Đặt mật khẩu cho thư mục', 'Tự động tạo luôn các thư mục cha (a, b) nếu chúng chưa tồn tại và không báo lỗi nếu thư mục đã có sẵn', 'In tên thư mục ra máy in', 'Xóa thư mục sau khi tạo'], a: 1, why: 'Tùy chọn -p giúp tạo toàn bộ các thư mục cấp cha trên đường dẫn nếu chưa có và không báo lỗi "File exists" nếu thư mục đã tồn tại.' },
       { q: 'Bạn muốn xem nhanh 20 dòng nhật ký MỚI NHẤT nằm ở cuối cùng của file "/var/log/messages". Lệnh nào phù hợp nhất?', o: ['head -n 20 /var/log/messages', 'tail -n 20 /var/log/messages', 'wc -l /var/log/messages', 'ls -l /var/log/messages'], a: 1, why: 'Lệnh tail lấy phần đuôi (cuối) của file; tùy chọn -n 20 chỉ định lấy đúng 20 dòng cuối cùng.' },
       { q: 'Chuỗi lệnh "grep -i error log.txt | wc -l" thực hiện công việc gì?', o: ['Xóa tất cả các dòng có chữ error trong log.txt', 'Tìm các dòng có chữ "error" (không phân biệt hoa/thường nhờ -i) rồi đếm xem có tổng cộng bao nhiêu dòng như vậy', 'Đổi chữ error thành chữ wc trong file log.txt', 'Lưu số dòng của log.txt vào file tên là error'], a: 1, why: 'grep -i error lọc ra các dòng chứa error/ERROR/Error, sau đó dấu ống dẫn (|) chuyển kết quả đó sang lệnh wc -l để đếm số dòng.' },
-      { q: 'Ký tự đại diện trong câu lệnh "rm *.tmp" sẽ xóa những tập tin nào trong thư mục hiện tại?', o: ['Chỉ xóa đúng 1 file tên là "*.tmp"', 'Xóa tất cả các file không ẩn có phần đuôi kết thúc bằng ".tmp" (ví dụ a.tmp, nhap123.tmp)', 'Xóa toàn bộ mọi file trong thư mục hiện tại', 'Chỉ xóa các file có đúng 1 ký tự trước .tmp'], a: 1, why: 'Dấu * khớp với chuỗi ký tự bất kỳ, nên *.tmp khớp với mọi tập tin kết thúc bằng đuôi .tmp.' }
+      { q: 'Ký tự đại diện trong câu lệnh "rm *.tmp" sẽ xóa những tập tin nào trong thư mục hiện tại?', o: ['Chỉ xóa đúng 1 file tên là "*.tmp"', 'Xóa tất cả các file không ẩn có phần đuôi kết thúc bằng ".tmp" (ví dụ a.tmp, nhap123.tmp)', 'Xóa toàn bộ mọi file trong thư mục hiện tại', 'Chỉ xóa các file có đúng 1 ký tự trước .tmp'], a: 1, why: 'Dấu * khớp với chuỗi ký tự bất kỳ, nên *.tmp khớp với mọi tập tin kết thúc bằng đuôi .tmp.' },
+      { q: 'Sự khác biệt cốt lõi giữa Hard link (ln a b) và Symbolic/Soft link (ln -s a b) là gì?', o: ['Không có sự khác biệt nào', 'Hard link trỏ trực tiếp chung một số Inode với file gốc (chỉ dùng cho file cùng phân vùng), còn Soft link là lối tắt trỏ theo đường dẫn tên file (trỏ được cả thư mục và khác phân vùng)', 'Soft link tự động nhân đôi dung lượng đĩa', 'Hard link dùng được cho thư mục mọi lúc'], a: 1, why: 'Nếu xóa file gốc, Hard link vẫn giữ nguyên dữ liệu chừng nào số đếm liên kết > 0, còn Soft link sẽ bị đứt (broken link).' },
+      { q: 'Khi chạy "ls khong_ton_tai 2>/dev/null", ký hiệu "2>/dev/null" có tác dụng gì?', o: ['Lưu tên 2 file vào thư mục dev', 'Đẩy toàn bộ luồng thông báo lỗi (Standard Error – kênh số 2) vào "hố đen" /dev/null để màn hình gọn sạch', 'Chạy lệnh ls 2 lần liên tiếp', 'Xóa luôn thư mục hiện tại'], a: 1, why: 'Trong Linux, 0 là stdin, 1 là stdout, 2 là stderr. 2>/dev/null loại bỏ các dòng báo lỗi như "Permission denied" khi quét thư mục hệ thống.' }
     ]
   },
 
@@ -457,6 +483,21 @@ sudo usermod -aG wheel an           # Thêm (-a = append) user 'an' vào nhóm q
 sudo chown an:lophoc baocao.txt     # Đổi chủ sở hữu thành 'an' và nhóm sở hữu thành 'lophoc'</code></pre>
 <div class="warn">Khi thêm người dùng vào nhóm phụ bằng <code>usermod</code>, <b>luôn phải có chữ <code>-a</code> đi kèm <code>-G</code> (<code>usermod -aG</code>)</b>. Nếu chỉ viết <code>usermod -G wheel an</code> (thiếu <code>-a</code>), người đó sẽ bị xóa khỏi tất cả các nhóm phụ cũ!</div>
 
+<details class="sec-fold">
+<summary>🗄️ 5. Bốn tệp CSDL User/Group, <code>umask</code>, Quyền đặc biệt (SUID/SGID/Sticky), ACL &amp; SELinux (Chuẩn Chương 3)</summary>
+<div class="sec-content">
+<ul>
+<li><b>4 tệp cơ sở dữ liệu tài khoản:</b> <code>/etc/passwd</code> (danh bạ user, UID, home, shell), <code>/etc/shadow</code> (mật khẩu đã băm &amp; hạn đổi mật khẩu — quyền <code>000</code>/chỉ root đọc), <code>/etc/group</code> (danh bạ nhóm) và <code>/etc/gshadow</code>. Dùng <code>id</code>, <code>whoami</code>, <code>groups</code> để xem danh tính hiện tại, <code>su - an</code> để chuyển sang user khác, <code>sudo visudo</code> để sửa cấu hình ủy quyền an toàn, và <code>userdel -r an</code> để xóa user kèm thư mục nhà.</li>
+<li><b>Mặt nạ quyền mặc định <code>umask</code>:</b> Thường mặc định là <code>0022</code>. File mới bắt đầu từ <code>666 - 022 = 644</code> (không tự cấp quyền chạy <code>x</code> để an toàn); Thư mục mới bắt đầu từ <code>777 - 022 = 755</code>.</li>
+<li><b>3 Quyền đặc biệt (số bát phân thứ 4 đứng đầu):</b>
+  <br>• <b>SUID (<code>4</code>, chữ <code>s</code> ở vị trí u):</b> Khi chạy file, tiến trình tạm mượn quyền của chủ sở hữu file (ví dụ <code>/usr/bin/passwd</code> giúp user tự đổi mật khẩu của mình dù <code>/etc/shadow</code> thuộc root).
+  <br>• <b>SGID (<code>2</code>, chữ <code>s</code> ở vị trí g):</b> Áp lên thư mục làm việc chung (<code>chmod 2770 du-an</code>) giúp mọi file tạo mới bên trong <i>tự kế thừa nhóm của thư mục</i>!
+  <br>• <b>Sticky Bit (<code>1</code>, chữ <code>t</code> ở vị trí o):</b> Gắn trên thư mục dùng chung như <code>/tmp</code> (<code>chmod 1777 /tmp</code> → <code>drwxrwxrwt</code>) để ai cũng tạo được file nhưng <i>chỉ chủ sở hữu file hoặc root mới được xóa file của mình</i>.</li>
+<li><b>ACL &amp; SELinux trên CentOS:</b> Khi cần cấp quyền lẻ cho đúng 1 user cụ thể mà không đổi owner/group chính, dùng <b>ACL</b> (<code>setfacl -m u:an:rw file.txt</code>, xem bằng <code>getfacl file.txt</code>). Ngoài quyền chuẩn, CentOS mặc định bật <b>SELinux</b> kiểm soát ngữ cảnh tiến trình (kiểm tra bằng <code>getenforce</code> và <code>ls -Z</code>; dịch vụ hay bị chặn truy cập nếu chép file sai ngữ cảnh nhãn SELinux).</li>
+</ul>
+</div>
+</details>
+
 <div class="tip"><b>🧭 Bước tiếp theo sau Bài 5:</b>
 <br>1. Sang tab <b>2. Terminal gõ thử</b> để trải nghiệm trực tiếp lỗi <code>Permission denied</code> trên thư mục khóa <code>000</code> và mở khóa bằng <code>chmod 700</code>.
 <br>2. Làm <b>8 câu trắc nghiệm</b> ở tab <b>3. Trắc nghiệm</b>, rồi làm <a href="#/practice/phan-quyen">🎯 Thử thách 4: Phân quyền đúng chỗ</a>.</div>`,
@@ -477,7 +518,9 @@ sudo chown an:lophoc baocao.txt     # Đổi chủ sở hữu thành 'an' và nh
       { q: 'Một tập tin chứa khóa bí mật SSH (như id_ed25519 hoặc bimat.txt) cần được bảo vệ để CHỈ chủ sở hữu mới đọc/ghi được, còn nhóm và người khác bị cấm hoàn toàn. Bạn dùng lệnh nào?', o: ['chmod 777 bimat.txt', 'chmod 755 bimat.txt', 'chmod 600 bimat.txt', 'chmod 644 bimat.txt'], a: 2, why: '600 tương ứng với -rw-------: chủ sở hữu có quyền đọc+ghi (6), còn group (0) và others (0) hoàn toàn không có quyền gì.' },
       { q: 'Vì sao khi thêm người dùng "an" vào nhóm phụ "wheel", ta phải gõ "sudo usermod -aG wheel an" (có chữ -a) thay vì chỉ gõ "-G"?', o: ['Vì không có -a thì lệnh không chạy được', 'Vì -a (append) giúp nối thêm vào nhóm mới mà KHÔNG làm mất các nhóm phụ cũ của người dùng đó', 'Vì -a dùng để đặt mật khẩu tự động', 'Vì -a có nghĩa là admin'], a: 1, why: 'Nếu dùng -G mà thiếu -a (append), danh sách nhóm phụ của user sẽ bị ghi đè hoàn toàn bằng nhóm mới, làm mất mọi nhóm phụ trước đó.' },
       { q: 'Trong chuỗi quyền "drwx------", chữ cái "d" đứng đầu tiên cho biết điều gì?', o: ['Đây là một tập tin đã bị xóa (deleted)', 'Đây là một thư mục (directory), chỉ chủ sở hữu mới có quyền truy cập (700)', 'Đây là một ổ đĩa cứng', 'Tập tin này đang được tải xuống (download)'], a: 1, why: 'Ký tự đầu tiên trong ls -l cho biết loại đối tượng: "d" là directory (thư mục), "-" là file thường.' },
-      { q: 'Lệnh nào dùng để đổi chủ sở hữu của tập tin "web.conf" sang cho người dùng "an" và nhóm "dev"?', o: ['sudo chmod an:dev web.conf', 'sudo chown an:dev web.conf', 'sudo usermod an:dev web.conf', 'sudo passwd an:dev web.conf'], a: 1, why: 'chown (change owner) dùng để đổi người sở hữu và nhóm sở hữu theo cú pháp user:group.' }
+      { q: 'Lệnh nào dùng để đổi chủ sở hữu của tập tin "web.conf" sang cho người dùng "an" và nhóm "dev"?', o: ['sudo chmod an:dev web.conf', 'sudo chown an:dev web.conf', 'sudo usermod an:dev web.conf', 'sudo passwd an:dev web.conf'], a: 1, why: 'chown (change owner) dùng để đổi người sở hữu và nhóm sở hữu theo cú pháp user:group.' },
+      { q: 'Thư mục /tmp có chuỗi quyền là "drwxrwxrwt" (chmod 1777). Chữ "t" (Sticky Bit) ở cuối có ý nghĩa gì?', o: ['Ai cũng có thể xóa file của người khác trong /tmp', 'Mọi người đều có thể tạo file trong /tmp, nhưng chỉ chủ nhân của file đó (hoặc root) mới có quyền xóa/đổi tên file của chính mình', 'Thư mục chỉ tồn tại tạm trong RAM 1 giây', 'Bắt buộc dùng mật khẩu khi mở thư mục'], a: 1, why: 'Sticky Bit (giá trị bát phân đầu = 1) bảo vệ file trong các thư mục dùng chung công cộng như /tmp để người dùng A không xóa nhầm file của người dùng B.' },
+      { q: 'Trên Linux, tệp nào lưu mật khẩu đã được mã hóa (băm) của người dùng và được bảo vệ chặt chẽ không cho tài khoản thường đọc?', o: ['/etc/passwd', '/etc/shadow', '/etc/group', '/home/passwd'], a: 1, why: '/etc/passwd lưu danh bạ thông tin công khai (UID, home, shell) ai cũng đọc được; còn chuỗi mật khẩu băm nằm tách riêng trong /etc/shadow.' }
     ]
   },
 
@@ -557,6 +600,19 @@ ssh-copy-id hocvien@192.168.1.50
 scp baocao.txt hocvien@192.168.1.50:/home/hocvien/</code></pre>
 <div class="warn"><b>Cẩn thận khi sửa cấu hình SSH (<code>/etc/ssh/sshd_config</code>):</b> Trước khi tắt đăng nhập bằng mật khẩu (<code>PasswordAuthentication no</code>) và khởi động lại <code>sshd</code>, hãy <b>giữ nguyên cửa sổ SSH hiện tại đừng đóng</b>, đồng thời mở một cửa sổ Terminal thứ hai đăng nhập thử. Nếu cấu hình sai, bạn vẫn còn cửa sổ đầu tiên để sửa lại, tránh tự khóa mình ở ngoài máy chủ!</div>
 
+<details class="sec-fold">
+<summary>🛡️ 4. Cấu hình IP tĩnh với <code>nmcli</code>, Tường lửa <code>firewalld</code>, Telnet vs SSH &amp; Chia sẻ mạng NFS / Samba (Chuẩn Chương 4)</summary>
+<div class="sec-content">
+<ul>
+<li><b>Đặt tên máy &amp; Ánh xạ tên cục bộ:</b> Dùng <code>hostnamectl</code> xem tên máy và <code>sudo hostnamectl set-hostname web01</code> để đổi vĩnh viễn; sửa <code>/etc/hosts</code> để ánh xạ nhanh <code>IP ↔ tên nội bộ</code> khi chưa cần DNS riêng. Tệp <code>/etc/resolv.conf</code> khai báo máy chủ DNS (ví dụ <code>nameserver 8.8.8.8</code>).</li>
+<li><b>Đặt IP tĩnh chuẩn trên CentOS 7/8/9 bằng NetworkManager (<code>nmcli</code>):</b> Kiểm tra bằng <code>nmcli device status</code> và <code>nmcli con show</code>. Tránh đổi trực tiếp bằng <code>ip addr add</code> vì bị mất sau reboot — hãy dùng <code>nmcli con mod eth0 ipv4.addresses 192.168.1.50/24 ipv4.gateway 192.168.1.1 ipv4.dns 8.8.8.8 ipv4.method manual</code> rồi chạy <code>nmcli con up eth0</code> (hoặc dùng giao diện TUI <code>nmtui</code>).</li>
+<li><b>Tường lửa <code>firewalld</code> trên CentOS:</b> Kiểm tra trạng thái <code>firewall-cmd --state</code> và luật hiện tại <code>firewall-cmd --list-all</code>. Muốn mở cổng web cố định qua reboot: <code>sudo firewall-cmd --add-service=http --permanent &amp;&amp; sudo firewall-cmd --reload</code>.</li>
+<li><b>Telnet vs SSH &amp; Truyền tệp:</b> <b>Telnet (port 23)</b> truyền toàn bộ dữ liệu và mật khẩu dạng <i>văn bản thuần không mã hóa</i> nên tuyệt đối <b>không dùng để đăng nhập quản trị</b> — ngày nay chỉ mượn lệnh <code>telnet IP PORT</code> (hoặc <code>nc -zv</code>) để kiểm tra cổng có đang thông không. Toàn bộ quản trị và truyền file đều qua <b>SSH (port 22)</b>: dùng <code>scp</code> (chép nhanh 1 file), <code>sftp</code> (phiên tương tác giống FTP nhưng mã hóa), hoặc <code>rsync -avz</code> (đồng bộ thông minh phần thay đổi).</li>
+<li><b>Chia sẻ thư mục qua mạng (Share):</b> <b>NFS</b> là chuẩn tốc độ cao giữa các máy Linux với nhau (<code>/etc/exports</code>, <code>mount -t nfs</code>); <b>Samba (SMB/CIFS)</b> dùng chia sẻ chung với máy Windows; còn <b>SSHFS</b> gắn nhanh thư mục máy chủ từ xa thông qua chính tài khoản SSH mà không cần mở thêm dịch vụ chia sẻ mới.</li>
+</ul>
+</div>
+</details>
+
 <div class="tip"><b>🧭 Bước tiếp theo sau Bài 6:</b>
 <br>1. Sang tab <b>2. Terminal gõ thử</b> để tự kiểm tra <code>ip a</code>, <code>ip route</code>, <code>ping</code> và <code>ss -tuln</code>.
 <br>2. Làm <b>8 câu trắc nghiệm</b> ở tab <b>3. Trắc nghiệm</b>, rồi xem thêm <a href="#/problems">🧰 Cẩm nang xử lý sự cố</a> (mục Mất mạng / SSH).</div>`,
@@ -578,7 +634,231 @@ scp baocao.txt hocvien@192.168.1.50:/home/hocvien/</code></pre>
       { q: 'Khi gõ lệnh "ip route", dòng kết quả "default via 192.168.1.1 dev eth0" cho bạn biết thông tin gì?', o: ['Địa chỉ IP của chính máy bạn là 192.168.1.1', 'Cổng ra mạng mặc định (Default Gateway / Router) là 192.168.1.1 đi qua card mạng eth0', 'Có 100 máy tính đang kết nối vào eth0', 'Card mạng eth0 đang bị tắt'], a: 1, why: '"default via 192.168.1.1" chỉ ra địa chỉ của Default Gateway (cổng router để đi ra ngoài mạng nội bộ).' },
       { q: 'Để kiểm tra xem trên máy chủ đang có những cổng mạng (port) TCP/UDP nào đang mở ở trạng thái lắng nghe (Listening), bạn dùng lệnh nào?', o: ['sudo ss -tuln', 'ip route show', 'ping -l', 'ssh-copy-id'], a: 0, why: 'Lệnh "ss -tuln" hiển thị các socket TCP (-t), UDP (-u) đang lắng nghe (-l) với số hiệu cổng dạng số (-n).' },
       { q: 'Lệnh nào dùng để sao chép tập tin "baocao.txt" từ máy hiện tại lên thư mục nhà của người dùng "an" trên máy chủ 192.168.1.50 qua giao thức SSH?', o: ['cp baocao.txt an@192.168.1.50', 'scp baocao.txt an@192.168.1.50:~/', 'ssh baocao.txt an@192.168.1.50', 'mv baocao.txt 192.168.1.50'], a: 1, why: 'scp (secure copy) dùng để chép file qua kết nối mã hóa SSH theo cú pháp: scp <file_nguồn> <user>@<host>:<đường_dẫn_đích>.' },
-      { q: 'Vì sao khi chỉnh sửa file cấu hình "/etc/ssh/sshd_config" trên máy chủ từ xa, bạn luôn nên giữ nguyên phiên SSH đang mở và thử kết nối ở một cửa sổ mới trước?', o: ['Để tiết kiệm bộ nhớ RAM cho máy chủ', 'Đề phòng cấu hình mới bị sai làm không đăng nhập mới được thì vẫn còn phiên đang mở để sửa lại, tránh tự khóa mình ngoài máy chủ', 'Vì Linux bắt buộc phải mở 2 cửa sổ mới lưu được file', 'Để tăng tốc độ truyền file'], a: 1, why: 'Khi khởi động lại dịch vụ sshd, phiên SSH đang kết nối sẵn thường không bị ngắt; giữ lại phiên đó làm "đường lui" giúp bạn sửa lại nếu cấu hình mới có lỗi.' }
+      { q: 'Vì sao khi chỉnh sửa file cấu hình "/etc/ssh/sshd_config" trên máy chủ từ xa, bạn luôn nên giữ nguyên phiên SSH đang mở và thử kết nối ở một cửa sổ mới trước?', o: ['Để tiết kiệm bộ nhớ RAM cho máy chủ', 'Đề phòng cấu hình mới bị sai làm không đăng nhập mới được thì vẫn còn phiên đang mở để sửa lại, tránh tự khóa mình ngoài máy chủ', 'Vì Linux bắt buộc phải mở 2 cửa sổ mới lưu được file', 'Để tăng tốc độ truyền file'], a: 1, why: 'Khi khởi động lại dịch vụ sshd, phiên SSH đang kết nối sẵn thường không bị ngắt; giữ lại phiên đó làm "đường lui" giúp bạn sửa lại nếu cấu hình mới có lỗi.' },
+      { q: 'Trên CentOS/Rocky Linux, công cụ khuyến nghị để cấu hình địa chỉ IP tĩnh lâu dài (lưu qua lần khởi động lại) và lệnh mở cổng HTTP trên tường lửa firewalld lần lượt là gì?', o: ['ifconfig và iptables-save', 'nmcli (NetworkManager) và firewall-cmd --add-service=http --permanent', 'telnet và ping', 'vi /etc/passwd và chmod 777'], a: 1, why: 'CentOS 7/8/9 quản lý mạng qua NetworkManager (nmcli/nmtui) và tường lửa mặc định là firewalld (firewall-cmd).' },
+      { q: 'Vì sao không bao giờ nên dùng Telnet để đăng nhập quản trị máy chủ từ xa qua mạng?', o: ['Vì Telnet quá chậm so với CPU', 'Vì Telnet truyền toàn bộ tên đăng nhập, mật khẩu và nội dung phiên làm việc dưới dạng văn bản thuần (plaintext) không mã hóa, rất dễ bị nghe lén', 'Vì Telnet chỉ chạy trên Windows', 'Vì Telnet bắt buộc dùng khóa SSH'], a: 1, why: 'Mọi dữ liệu qua Telnet (port 23) đều gửi trần; hãy luôn dùng SSH (port 22) vì SSH mã hóa toàn bộ đường truyền. Ngày nay Telnet chỉ còn hay dùng để test xem 1 cổng TCP có đang mở hay không.' }
+    ]
+  },
+
+  {
+    id: 'shell-script', title: 'Lập trình Shell (Bash Script)', minutes: 35, level: 'Trung bình', src: 'Chương 5',
+    summary: 'Biến, tham số, điều kiện if/case, vòng lặp for/while, hàm (local/return), trap, find & tar.',
+    practice: 'tim-nen',
+    body: `
+<h3>1. Shell Script thực chất là gì &amp; Quy trình chạy chuẩn</h3>
+<p>Thay vì mỗi ngày phải gõ tay lặp đi lặp lại 10 câu lệnh để tạo thư mục, tìm file, nén sao lưu và ghi log, bạn viết 10 câu lệnh đó vào một tập tin văn bản có đuôi <code>.sh</code> – tập tin đó gọi là <b>Shell Script (Kịch bản dòng lệnh)</b>.</p>
+<pre><code>#!/bin/bash
+# Dòng đầu tiên "#!/bin/bash" gọi là Shebang – báo cho Linux biết phải dùng trình bash để đọc file này.
+# Các dòng bắt đầu bằng dấu # ở dưới chỉ là lời chú thích cho người đọc, máy sẽ bỏ qua.
+
+echo "Xin chào, $(whoami)!"
+echo "Thư mục hiện tại là: $(pwd)"
+echo "Hôm nay là ngày: $(date +%d/%m/%Y)"</code></pre>
+<p><b>Giải thích ký hiệu <code>$(lệnh)</code>:</b> Khi viết <code>$(whoami)</code> bên trong dấu ngoặc kép, Bash sẽ <b>chạy lệnh <code>whoami</code> trước</b>, lấy kết quả (<code>hocvien</code>) rồi thế vào chỗ đó để in ra <code>Xin chào, hocvien!</code>.</p>
+<pre><code># Để chạy một file script, luôn nhớ 2 bước:
+chmod +x hello.sh     # Bước 1: Cấp quyền thực thi (x) cho file (chỉ cần làm 1 lần đầu)
+./hello.sh            # Bước 2: Gõ "./" (nghĩa là chạy file nằm ngay ở thư mục hiện tại)
+bash -x hello.sh      # Mẹo debug: in ra từng dòng lệnh và giá trị biến khi đang chạy (-x)!</code></pre>
+
+<h3>2. Biến, Tham số (<code>$1</code>, <code>$#</code>, <code>$@</code>), Đọc nhập (<code>read</code>) &amp; Mảng</h3>
+<pre><code>#!/bin/bash
+# QUY TẮC SỐ 1 CỦA BASH: Khi gán biến, TUYỆT ĐỐI KHÔNG ĐƯỢC CÓ DẤU CÁCH quanh dấu "=" !
+ten="An"                     # ĐÚNG (Nếu viết ten = "An" có dấu cách, Bash sẽ tưởng "ten" là tên câu lệnh!)
+readonly PORT=8080           # Biến chỉ đọc (hằng số), không thể gán lại hoặc unset
+echo "Xin chào bạn $ten"     # Khi lấy giá trị của biến ra dùng thì thêm dấu $ ở trước tên biến
+
+read -p "Nhập tên máy: " host_name    # Đọc dữ liệu từ bàn phím gắn vào biến
+tong=$((10 + 5 * 2))                  # Tính số học nguyên trong $(( ... )) -> 20
+ds=(web01 web02 db01)                 # Mảng đánh số từ 0: phần tử đầu là \${ds[0]}, độ dài \${#ds[@]}
+
+# Nhận dữ liệu từ bên ngoài truyền vào khi gọi script (ví dụ gọi: ./chao.sh Minh 20):
+#   $0 = tên file script (./chao.sh)  |  $1, $2 = tham số 1, 2
+#   $# = tổng số tham số (2)          |  "$@" = toàn bộ tham số tách riêng từng đối số
+#   $? = mã thoát lệnh vừa chạy       |  $$ = PID của tiến trình script hiện tại</code></pre>
+
+<h3>3. Câu lệnh điều kiện (<code>if</code>, <code>case</code>), Vòng lặp (<code>for/while</code>) &amp; Builtin</h3>
+<pre><code>#!/bin/bash
+# QUY TẮC SỐ 2: Bên trong ngoặc vuông [ ... ] BẮT BUỘC PHẢI CÓ DẤU CÁCH ở sát mép trong!
+if [ -f "$1" ]; then
+    echo "Đối tượng $1 là một TẬP TIN (file) đang tồn tại"
+elif [ -d "$1" ]; then
+    echo "Đối tượng $1 là một THƯ MỤC (directory) đang tồn tại"
+else
+    echo "Không tìm thấy $1"
+fi
+
+# Nhánh nhiều lựa chọn với case (rất gọn khi viết menu):
+case "$1" in
+    start)  echo "Đang bật dịch vụ..." ;;
+    stop)   echo "Đang tắt dịch vụ..." ;;
+    *)      echo "Cách dùng: $0 {start|stop}" ;;
+esac</code></pre>
+<table>
+<tr><th>Phép kiểm tra trong <code>[ ... ]</code></th><th>Ý nghĩa dễ nhớ</th><th>Ví dụ</th></tr>
+<tr><td><code>[ -f "$duong_dan" ]</code></td><td>Kiểm tra có phải là <b>F</b>ile thường và tồn tại không</td><td><code>[ -f "baocao.txt" ]</code></td></tr>
+<tr><td><code>[ -d "$duong_dan" ]</code></td><td>Kiểm tra có phải là <b>D</b>irectory (thư mục) không</td><td><code>[ -d "/var/log" ]</code></td></tr>
+<tr><td><code>[ -z "$chuoi" ]</code></td><td>Kiểm tra chuỗi có <b>rỗng</b> (<b>z</b>ero length) không</td><td><code>[ -z "$1" ]</code> (người dùng quên truyền tham số)</td></tr>
+<tr><td><code>[ "$a" -eq "$b" ]</code></td><td>So sánh 2 số bằng nhau (<b>eq</b>ual). Lớn hơn: <code>-gt</code>, nhỏ hơn: <code>-lt</code></td><td><code>[ "$dem" -gt 0 ]</code></td></tr>
+</table>
+<p><b>Lệnh nội tại (Builtin) quan trọng:</b> Dùng <code>type cd</code> để phân biệt lệnh tích hợp sẵn trong shell (<code>cd</code>, <code>export</code>, <code>source</code>, <code>read</code>, <code>exit</code>) với lệnh ngoài nằm trên đĩa (<code>grep</code>, <code>ls</code>). Muốn biến môi trường truyền xuống cho tiến trình con nhìn thấy, dùng <code>export BIEN="gia_tri"</code>.</p>
+
+<h3>4. Ghép chuỗi lệnh (<code>&amp;&amp;</code>, <code>||</code>), Hàm (<code>local</code>) &amp; Dọn dẹp an toàn (<code>trap</code>)</h3>
+<p>Mỗi câu lệnh trong Linux khi chạy xong đều ngầm trả về một <b>mã thoát (Exit code)</b>: <b><code>0</code> là Thành công</b>, còn <b>khác 0 (1, 2, 127...) là Thất bại / Có lỗi</b>. Nhờ đó ta viết hàm, dọn dẹp lỗi và rẽ nhánh cực gọn:</p>
+<pre><code>set -euo pipefail   # Chuẩn an toàn: -e dừng khi lỗi, -u cấm biến chưa khai báo, pipefail bắt lỗi trong pipe
+
+# Hàm có biến cục bộ (local), return trả mã đúng/sai (0..255), echo trả chuỗi kết quả:
+chao_hoi() {
+    local ten="$1"
+    [ -z "$ten" ] &amp;&amp; return 1
+    echo "Xin chao $ten"
+    return 0
+}
+
+# trap dọn file tạm ngay cả khi script lỗi giữa chừng hoặc bấm Ctrl+C:
+tmp="/tmp/bao_cao_$$.tmp"
+trap 'rm -f "$tmp"' EXIT
+
+# Vòng lặp for an toàn kết hợp || continue (tránh lặp nhầm khi thư mục không có file .txt):
+for f in *.txt; do
+    [ -f "$f" ] || continue
+    echo "Đang xử lý file: $f"
+done</code></pre>
+
+<details class="sec-fold">
+<summary>📦 5. Tìm kiếm (find) và Đóng gói nén sao lưu (tar)</summary>
+<div class="sec-content">
+<p>Trong các script tự động hóa và sao lưu thực tế, bộ đôi <code>find</code> và <code>tar</code> luôn đi cùng nhau:</p>
+<pre><code># 1. Lệnh find: Tìm file/thư mục xuyên suốt mọi thư mục con
+find . -name "*.txt"              # Tìm mọi file đuôi .txt tính từ thư mục hiện tại (.) trở xuống
+find /etc -name "*.conf"          # Tìm mọi file cấu hình .conf nằm trong /etc
+
+# 2. Lệnh tar: Đóng gói và nén toàn bộ thư mục thành 1 file .tar.gz duy nhất
+#   -c (create): tạo gói mới | -z (gzip): nén | -t: xem danh sách | -x: giải nén | -f: tên file đích
+tar -czf backup.tar.gz Documents  # Nén toàn bộ thư mục Documents thành file backup.tar.gz
+tar -tzf backup.tar.gz            # Xem danh sách các file nằm bên trong gói mà không cần giải nén
+tar -xzf backup.tar.gz            # Giải nén gói backup.tar.gz ra lại</code></pre>
+</div>
+</details>
+
+<div class="tip"><b>🧭 Bước tiếp theo sau Bài 7:</b>
+<br>1. Sang tab <b>2. Terminal gõ thử</b> để thực hành <code>find</code>, <code>&amp;&amp;</code> và <code>tar -czf/-tzf</code>.
+<br>2. Làm <b>10 câu trắc nghiệm</b> ở tab <b>3. Trắc nghiệm</b>, rồi chinh phục <a href="#/practice/tim-nen">🎯 Thử thách 6: Tìm kiếm &amp; đóng gói sao lưu</a> và <a href="#/reading/ai-chain">👓 Script 7 (set -e, &amp;&amp;, ||)</a>.</div>`,
+    lab: {
+      intro: 'Thực hành ghép lệnh điều kiện &&, tìm kiếm đệ quy với find và đóng gói nén bằng tar:',
+      steps: [
+        { cmd: 'find . -name "*.txt"', label: 'Tìm toàn bộ các file .txt từ thư mục hiện tại trở xuống.', check: function (sh, h) { return h.some(function (x) { return /\bfind\b.*-name/.test(x); }); } },
+        { cmd: 'mkdir -p backup && tar -czf backup/doc.tar.gz Documents', label: 'Tạo thư mục backup rồi đóng gói nén Documents thành backup/doc.tar.gz.', check: function (sh) { return sh.exists('/home/hocvien/backup/doc.tar.gz'); } },
+        { cmd: 'tar -tzf backup/doc.tar.gz', label: 'Kiểm tra danh sách các file nằm bên trong file nén vừa tạo.', check: function (sh, h) { return h.some(function (x) { return /\btar\b.*-.*t.*doc\.tar\.gz/.test(x); }); } }
+      ]
+    },
+    quiz: [
+      { q: 'Dòng "#!/bin/bash" đặt ở dòng đầu tiên của một file script được gọi là gì và có tác dụng gì?', o: ['Chỉ là dòng ghi chú trang trí, không có tác dụng gì', 'Gọi là Shebang – chỉ định cho hệ điều hành dùng trình thông dịch /bin/bash để thực thi script đó', 'Dùng để xóa màn hình trước khi chạy script', 'Dùng để cấp quyền root tự động cho script'], a: 1, why: 'Ký hiệu #! ở dòng đầu tiên gọi là Shebang, báo cho hệ điều hành biết trình thông dịch nào (/bin/bash, /usr/bin/python3...) sẽ được gọi để chạy file.' },
+      { q: 'Trong Bash script, cách gán giá trị cho biến nào dưới đây là ĐÚNG cú pháp?', o: ['ten = "An" (có dấu cách quanh dấu =)', 'ten="An" (viết liền, KHÔNG có dấu cách quanh dấu =)', '$ten="An"', 'set ten = "An"'], a: 1, why: 'Trong Bash, phép gán biến bắt buộc không được có khoảng trắng xung quanh dấu "=". Nếu viết "ten = An", Bash sẽ hiểu "ten" là tên một câu lệnh cần chạy và báo lỗi command not found.' },
+      { q: 'Khi người dùng chạy lệnh "./deploy.sh production 8080", bên trong file deploy.sh thì biến "$1" và "$#" mang giá trị gì?', o: ['$1 là "./deploy.sh", $# là 1', '$1 là "production" (tham số thứ nhất), $# là 2 (tổng số tham số truyền vào)', '$1 là "8080", $# là 8080', '$1 là toàn bộ dòng lệnh, $# là 0'], a: 1, why: '$0 là tên script (./deploy.sh), $1 là tham số thứ nhất (production), $2 là tham số thứ hai (8080), và $# là tổng số lượng tham số (2).' },
+      { q: 'Sau khi tạo mới một file script tên là "backup.sh", bạn phải chạy lệnh gì trước thì mới thực thi được bằng "./backup.sh"?', o: ['chmod +x backup.sh (hoặc chmod u+x / chmod 755) để cấp quyền thực thi', 'mv backup.sh backup.exe', 'cat backup.sh', 'Không cần làm gì, file mới tạo luôn tự chạy được'], a: 0, why: 'Mặc định tập tin văn bản mới tạo chỉ có quyền đọc/ghi (644, rw-r--r--), chưa có quyền thực thi (x); cần chạy chmod +x trước.' },
+      { q: 'Trong câu lệnh ghép "mkdir backup && tar -czf backup/data.tar.gz data", toán tử "&&" hoạt động như thế nào?', o: ['Chạy cả hai lệnh cùng một lúc bất kể đúng sai', 'Chỉ chạy lệnh tar ở vế sau NẾU lệnh mkdir ở vế trước đã chạy THÀNH CÔNG (mã thoát bằng 0)', 'Chỉ chạy lệnh tar nếu lệnh mkdir bị lỗi', 'Gửi văn bản của lệnh mkdir sang lệnh tar'], a: 1, why: 'Toán tử && (AND logic) đảm bảo lệnh phía sau chỉ được thực thi khi lệnh phía trước hoàn thành mà không gặp lỗi.' },
+      { q: 'Trong vòng lặp "for f in *.txt; do [ -f "$f" ] || continue; ... done", dòng "[ -f \"$f\" ] || continue" giúp phòng tránh lỗi gì?', o: ['Tránh việc ổ cứng bị đầy', 'Tránh lỗi khi thư mục không có file .txt nào (lúc đó *.txt giữ nguyên thành chuỗi "*.txt" không phải file thật, nên cần kiểm tra -f và bỏ qua bằng continue)', 'Tránh xóa nhầm thư mục gốc /', 'Giúp vòng lặp chạy nhanh gấp đôi'], a: 1, why: 'Trong Bash mặc định, nếu không có file nào khớp với *.txt, biến f sẽ nhận chuỗi nguyên văn "*.txt". Kiểm tra [ -f "$f" ] || continue đảm bảo chỉ xử lý khi đó là file tồn tại thật.' },
+      { q: 'Trong lệnh đóng gói nén "tar -czf sao-luu.tar.gz du-an", ba tùy chọn "-c", "-z", "-f" lần lượt có nghĩa là gì?', o: ['copy, zip, force', 'create (tạo gói mới), gzip (nén bằng thuật toán gzip), file (chỉ định tên file nén đầu ra)', 'check, zero, find', 'clear, zone, format'], a: 1, why: '-c = create (tạo gói), -z = nén gzip (.gz), -f = tên tập tin gói đích. Còn khi muốn xem danh sách bên trong dùng -tzf, giải nén dùng -xzf.' },
+      { q: 'Lệnh nào tìm tất cả các tập tin có đuôi ".conf" nằm trong thư mục "du-an" và các thư mục con của nó?', o: ['grep "*.conf" du-an', 'find du-an -name "*.conf"', 'ls -a du-an/*.conf', 'tar -tzf du-an "*.conf"'], a: 1, why: 'Lệnh find tìm kiếm đệ quy qua toàn bộ cây thư mục con của "du-an" và lọc những mục có tên khớp với mẫu -name "*.conf".' },
+      { q: 'Bên trong một hàm Bash (ví dụ: xu_ly() { ... }), từ khóa "local x=5" và lệnh "return 0" dùng để làm gì?', o: ['local biến x thành biến toàn cục cho mọi máy tính', 'local giữ phạm vi biến x chỉ tồn tại bên trong hàm (không đè biến trùng tên bên ngoài), còn return trả về mã thoát 0..255 báo thành công/thất bại', 'return in chuỗi văn bản dài ra màn hình', 'local dùng để xóa ổ đĩa tạm'], a: 1, why: 'Trong Bash, biến mặc định là toàn cục toàn script; khai báo "local" giúp tránh xung đột biến giữa các hàm. Muốn trả về chuỗi chữ hãy dùng echo/printf, còn return chỉ trả mã số 0..255.' },
+      { q: 'Lệnh "trap \'rm -f "$tmp"\' EXIT" trong Shell Script có ý nghĩa thực tế gì?', o: ['Cấm người dùng bấm phím Enter', 'Đăng ký lệnh dọn xóa file tạm "$tmp" tự động chạy mỗi khi script kết thúc bình thường, gặp lỗi hoặc bị Ctrl+C', 'Biến script thành dịch vụ systemd', 'Khóa không cho ai đọc nội dung script'], a: 1, why: 'trap bắt tín hiệu thoát (EXIT) để đảm bảo tài nguyên/file tạm luôn được dọn sạch, tránh rác tích tụ trên máy chủ.' }
+    ]
+  },
+
+  {
+    id: 'lap-trinh-c', title: 'Lập trình C & Đa tuyến (Pthread) trên Linux', minutes: 35, level: 'Trung bình', src: 'Chương 6',
+    summary: 'gcc 4 giai đoạn, cờ -Wall -Wextra -g -pthread, Makefile (Tab!), argc/argv, gdb, POSIX Thread & Mutex tránh Race Condition.',
+    practice: 'c-pthread',
+    body: `
+<h3>1. Môi trường lập trình C &amp; 4 giai đoạn biên dịch của <code>gcc</code></h3>
+<p>Linux được viết chủ yếu bằng ngôn ngữ C nên là môi trường chuẩn mực để lập trình hệ thống. Trên CentOS/Rocky Linux, bạn cài trọn bộ trình biên dịch bằng lệnh <code>sudo dnf groupinstall "Development Tools"</code> (hoặc <code>sudo apt install build-essential</code> trên Ubuntu).</p>
+<pre><code># Biên dịch 1 file C chuẩn kèm bật cảnh báo và đặt tên file chạy:
+gcc -Wall -Wextra -g hello.c -o hello
+./hello
+
+# Bốn giai đoạn bên trong lệnh gcc (nếu gõ 1 dòng, gcc tự làm liền mạch cả 4 bước):
+#   1. Tiền xử lý (-E): mở #include, bung #define       -> hello.i
+#   2. Biên dịch  (-S): dịch mã C sang hợp ngữ Assembly -> hello.s
+#   3. Hợp dịch   (-c): dịch Assembly sang mã máy object -> hello.o
+#   4. Liên kết  (ld): ghép các file .o + thư viện (-pthread, -lm...) -> file chạy ELF</code></pre>
+<p><b>Cờ biên dịch luôn dùng trong lab:</b> <code>-Wall -Wextra</code> (bật cảnh báo lỗi tiềm ẩn), <code>-g</code> (nhúng thông tin dòng code để gỡ lỗi bằng <code>gdb</code>), <code>-O2</code> (tối ưu tốc độ chạy bản chính thức), và <code>-pthread</code> (nối thư viện POSIX Threads khi dùng luồng).</p>
+
+<h3>2. Dự án nhiều file, <code>Makefile</code>, <code>argc/argv</code> &amp; Gỡ lỗi <code>gdb</code></h3>
+<p>Khi chương trình có nhiều file hoặc nhiều cờ biên dịch dài, thay vì gõ lại lệnh <code>gcc</code> mỗi lần sửa code, lập trình viên dùng tệp <b><code>Makefile</code></b> và gõ <code>make</code>:</p>
+<pre><code># File: Makefile (QUY TẮC SỐNG CÒN: dòng lệnh thụt lề BẮT BUỘC phải là ký tự Tab thật, KHÔNG dùng Space!)
+CC = gcc
+CFLAGS = -Wall -Wextra -g
+
+all: hello thread_demo
+
+hello: hello.c
+	$(CC) $(CFLAGS) hello.c -o hello
+
+thread_demo: thread_demo.c
+	$(CC) $(CFLAGS) -pthread thread_demo.c -o thread_demo
+
+clean:
+	rm -f hello thread_demo *.o</code></pre>
+<ul>
+<li><b>Tham số dòng lệnh &amp; Mã thoát trong C:</b> Hàm <code>int main(int argc, char *argv[])</code> nhận <code>argc</code> là số lượng đối số và <code>argv[1]..argv[argc-1]</code> là từng chuỗi đối số truyền từ terminal; giá trị <code>return 0;</code> hay <code>return 1;</code> được shell đọc lại ngay qua biến <code>$?</code>!</li>
+<li><b>Gỡ lỗi nhanh với <code>gdb ./hello</code>:</b> Biên dịch kèm <code>-g</code> rồi gõ <code>b main</code> (đặt điểm dừng), <code>r</code> (chạy), <code>n</code> (qua từng dòng), <code>p bien</code> (xem giá trị biến), <code>bt</code> (xem ngăn xếp gọi hàm khi bị lỗi <i>Segmentation fault</i>), <code>q</code> (thoát).</li>
+</ul>
+
+<h3>3. Tiến trình (Process) vs Tuyến / Luồng (Thread) &amp; POSIX Threads (<code>&lt;pthread.h&gt;</code>)</h3>
+<p>Một <b>Process</b> là một chương trình đang chạy có không gian bộ nhớ riêng biệt; còn nhiều <b>Thread (tuyến)</b> nằm bên trong <i>cùng một Process</i> sẽ <b>dùng chung vùng nhớ Heap, biến toàn cục và tệp đang mở</b> (nhưng mỗi thread có <b>Stack và biến cục bộ riêng</b>) nên trao đổi dữ liệu cực nhanh:</p>
+<pre><code>#include &lt;stdio.h&gt;
+#include &lt;pthread.h&gt;
+
+// Hàm chạy của thread BẮT BUỘC có chữ ký: void *ten_ham(void *arg)
+void *cong_viec(void *arg) {
+    printf("Tuyen con dang chay!\n");
+    return NULL;
+}
+
+int main(void) {
+    pthread_t tid;
+    pthread_create(&amp;tid, NULL, cong_viec, NULL);  // 1. Tạo và khởi chạy tuyến mới
+    pthread_join(tid, NULL);                      // 2. Chờ tuyến tid chạy xong (tránh main thoát sớm!)
+    return 0;
+}</code></pre>
+<div class="warn"><b>Lỗi link kinh điển:</b> Quên cờ <code>-pthread</code> khi chạy <code>gcc thread_demo.c -o thread_demo</code> sẽ báo lỗi <code>undefined reference to 'pthread_create'</code>. Và nếu quên gọi <code>pthread_join</code>, hàm <code>main()</code> có thể kết thúc làm chết toàn bộ tiến trình trước khi các tuyến con kịp chạy xong!</div>
+
+<h3>4. Tranh chấp dữ liệu (Race Condition), Mutex &amp; Tránh Deadlock</h3>
+<p>Vì các thread dùng chung biến toàn cục, thao tác tưởng như 1 dòng là <code>dem++;</code> thực chất gồm 3 bước máy tính (<i>Đọc từ RAM → Cộng 1 → Ghi lại RAM</i>). Nếu 2 thread chạy song song chen ngang nhau vào <b>Critical Section (vùng găng)</b>, kết quả sẽ bị mất lượt cập nhật (<b>Race Condition</b>)!</p>
+<pre><code>pthread_mutex_t khoa = PTHREAD_MUTEX_INITIALIZER;
+
+// Khóa trước khi chạm dữ liệu dùng chung, và LUÔN mở khóa ngay sau đó:
+pthread_mutex_lock(&amp;khoa);
+dem++;                          // Vùng găng được bảo vệ an toàn – tại 1 thời điểm chỉ 1 thread đi qua
+pthread_mutex_unlock(&amp;khoa);</code></pre>
+<ul>
+<li><b>Giữ phạm vi khóa thật ngắn &amp; Tránh Deadlock:</b> Không bao giờ giữ mutex khi đang chờ người dùng nhập hoặc thực hiện I/O dài. Khi dùng nhiều mutex (khóa A và khóa B), <b>tất cả mọi thread phải khóa theo đúng một thứ tự thống nhất</b> (luôn khóa A trước B sau) để không xảy ra <b>Deadlock (khóa chết lẫn nhau)</b>.</li>
+<li><b>Công cụ phối hợp thêm:</b> <b>Condition Variable</b> (<code>pthread_cond_wait</code> / <code>pthread_cond_signal</code>) dùng cho bài toán <i>Producer–Consumer</i> (chờ điều kiện mà không đốt 100% CPU vòng lặp rỗng), và <b>Semaphore</b> (<code>sem_wait</code> / <code>sem_post</code>) khi cần cấp phát tối đa <i>N</i> tài nguyên dùng đồng thời.</li>
+</ul>
+
+<div class="tip"><b>🧭 Bước tiếp theo sau Bài 8:</b>
+<br>1. Sang tab <b>2. Terminal gõ thử</b> ngay bây giờ: vào thư mục <code>~/code</code> đã chuẩn bị sẵn, thử biên dịch lỗi khi thiếu <code>-pthread</code> rồi biên dịch chuẩn và chạy <code>./thread_demo</code>!
+<br>2. Làm <b>10 câu trắc nghiệm</b> ở tab <b>3. Trắc nghiệm</b>, rồi chinh phục <a href="#/practice/c-pthread">🎯 Thử thách 8: Biên dịch C &amp; Đa tuyến (Pthread)</a> và đọc <a href="#/reading/c-mutex">👓 Đọc code 9: Chương trình C + Mutex</a>.</div>`,
+    lab: {
+      intro: 'Trong thư mục ~/code đã chuẩn bị sẵn hello.c, thread_demo.c và Makefile. Hãy thực hành biên dịch & chạy thử:',
+      steps: [
+        { cmd: 'cd ~/code && ls', label: 'Di chuyển vào ~/code và kiểm tra 3 tệp hello.c, thread_demo.c, Makefile.', check: function (sh) { return sh.cwd === '/home/hocvien/code'; } },
+        { cmd: 'gcc -Wall hello.c -o hello && ./hello', label: 'Biên dịch hello.c thành tệp chạy hello và chạy thử ./hello.', check: function (sh, h) { return sh.exists('/home/hocvien/code/hello') && h.some(function (x) { return /\.\/hello/.test(x); }); } },
+        { cmd: 'gcc -Wall -pthread thread_demo.c -o thread_demo && ./thread_demo', label: 'Biên dịch thread_demo.c kèm cờ -pthread và chạy thử để thấy kết quả đồng bộ Mutex.', check: function (sh, h) { return sh.exists('/home/hocvien/code/thread_demo') && h.some(function (x) { return /thread_demo/.test(x); }); } },
+        { cmd: 'make clean && make', label: 'Dọn file biên dịch cũ bằng make clean rồi dựng lại cả dự án bằng 1 lệnh make.', check: function (sh, h) { return sh.exists('/home/hocvien/code/thread_demo') && h.some(function (x) { return /\bmake\b/.test(x); }); } }
+      ]
+    },
+    quiz: [
+      { q: 'Trong 4 giai đoạn biên dịch của gcc (-E, -S, -c, link), tùy chọn "-c" dừng lại ở bước nào và tạo ra tệp đuôi gì?', o: ['Chỉ chạy tiền xử lý tạo tệp .i', 'Dịch tới tệp đối tượng nhị phân (object file đuôi .o), chưa thực hiện liên kết (link)', 'Tạo thẳng tệp thực thi chạy ngay', 'Xóa mã nguồn sau khi dịch'], a: 1, why: 'gcc -c <file.c> thực hiện biên dịch ra file đối tượng (.o) để có thể ghép nhiều file .o lại ở bước link sau đó.' },
+      { q: 'Khi biên dịch một chương trình C sử dụng pthread_create() trên Linux mà thiếu cờ nào thì trình liên kết (ld) sẽ báo lỗi "undefined reference to pthread_create"?', o: ['-Wall', '-O2', '-pthread', '-g'], a: 2, why: 'Thư viện POSIX Threads không được link mặc định trong libc chuẩn ở mọi hệ thống/chuẩn cũ; cần truyền cờ -pthread khi biên dịch và link.' },
+      { q: 'Trong tệp Makefile, lỗi "missing separator" xuất hiện rất nhiều với người mới. Nguyên nhân chính xác là gì?', o: ['Dùng chữ HOA cho tên biến CC', 'Dòng lệnh (recipe) bên dưới target thụt lề bằng dấu cách (Spaces) thay vì ký tự Tab thật', 'Thiếu dấu chấm phẩy ; cuối dòng', 'Tên tệp không có đuôi .txt'], a: 1, why: 'Quy tắc bắt buộc của GNU Make là các dòng lệnh thực thi dưới mỗi target phải bắt đầu bằng ký tự Tab thực sự.' },
+      { q: 'Trong hàm "int main(int argc, char *argv[])", biến argc và argv[0] mang giá trị gì khi chạy "./hello Linux"?', o: ['argc = 1, argv[0] = "Linux"', 'argc = 2, argv[0] = "./hello" (argv[1] = "Linux")', 'argc = 0, argv[0] = "main"', 'argc = 2, argv[0] = "hello.c"'], a: 1, why: 'argc đếm tổng số chuỗi trên dòng lệnh tính cả tên chương trình (argv[0] = "./hello", argv[1] = "Linux").' },
+      { q: 'Sự khác biệt quan trọng nhất giữa hai tiến trình (Process) độc lập và hai tuyến (Thread) trong cùng một tiến trình là gì?', o: ['Thread không bao giờ chạy song song được', 'Các Thread trong cùng Process dùng chung không gian địa chỉ (biến toàn cục, Heap, file đang mở) nên trao đổi nhanh, còn mỗi thread chỉ có Stack riêng', 'Mỗi Thread có ổ cứng riêng', 'Process dùng chung toàn bộ biến cục bộ với mọi Process khác'], a: 1, why: 'Process được hệ điều hành cô lập vùng nhớ riêng; Thread nhẹ hơn vì chia sẻ Heap & dữ liệu toàn cục trong cùng Process.' },
+      { q: 'Vai trò của hàm "pthread_join(tid, NULL);" trong hàm main() là gì?', o: ['Hủy ngang luồng tid ngay lập tức', 'Cho luồng hiện tại tạm dừng chờ cho đến khi luồng tid chạy xong rồi mới đi tiếp (và thu hồi tài nguyên luồng joinable)', 'Khóa toàn bộ CPU', 'Tạo thêm 1 luồng mới giống tid'], a: 1, why: 'Nếu main() không gọi pthread_join() mà return 0 luôn, toàn bộ tiến trình kết thúc khiến luồng con bị ngắt giữa chừng.' },
+      { q: 'Vì sao thao tác tưởng chừng rất đơn giản là "dem++;" trên biến toàn cục khi chạy ở 2 thread song song lại thường ra kết quả sai (nhỏ hơn 200000)?', o: ['Vì CPU cộng sai số nguyên', 'Hiện tượng Race Condition: "dem++" gồm 3 bước Đọc-Cộng-Ghi nên 2 thread có thể cùng đọc chung một giá trị cũ rồi ghi đè kết quả của nhau', 'Vì lệnh printf không hỗ trợ số lớn', 'Vì biến toàn cục luôn tự đặt lại về 0 mỗi giây'], a: 1, why: 'Thao tác Read-Modify-Write không nguyên tử dẫn đến tranh chấp dữ liệu (Race Condition); phải bọc bằng Mutex để bảo vệ Critical Section.' },
+      { q: 'Nguyên tắc quan trọng hàng đầu để phòng tránh Deadlock (khóa chết lẫn nhau) khi nhiều thread cần giữ từ 2 Mutex trở lên là gì?', o: ['Dùng thật nhiều biến toàn cục', 'Mọi thread đều phải thực hiện pthread_mutex_lock các Mutex theo cùng một thứ tự cố định (ví dụ luôn khóa A trước B sau)', 'Không bao giờ gọi pthread_mutex_unlock', 'Tắt cờ -Wall khi biên dịch'], a: 1, why: 'Deadlock xảy ra khi Thread 1 giữ A chờ B còn Thread 2 giữ B chờ A. Khóa theo cùng thứ tự toàn cục (Lock ordering) triệt tiêu hoàn toàn chu trình chờ vòng.' },
+      { q: 'Để biên dịch chương trình C chứa thông tin dòng code phục vụ gỡ lỗi từng bước bằng trình gdb (như đặt breakpoint, soi biến), cần thêm cờ nào vào lệnh gcc?', o: ['-S', '-g', '-E', '-s'], a: 1, why: 'Cờ -g nhúng bảng ký hiệu gỡ lỗi (debug symbols) vào tệp thực thi để gdb có thể hiển thị tên biến và số dòng mã nguồn.' },
+      { q: 'Trong đồng bộ hóa đa tuyến, khi nào nên dùng Condition Variable (pthread_cond_wait) thay cho một vòng lặp while liên tục kiểm tra biến cờ?', o: ['Khi muốn làm CPU nóng hơn', 'Để thread ngủ yên không tốn CPU (tránh busy-waiting) và chỉ thức dậy ngay khi thread khác báo tín hiệu pthread_cond_signal rằng điều kiện đã thỏa', 'Khi muốn thay thế hoàn toàn lệnh gcc', 'Chỉ dùng được cho 1 thread duy nhất'], a: 1, why: 'Vòng lặp thăm dò liên tục (busy-wait) ngốn 100% một nhân CPU một cách lãng phí; pthread_cond_wait đưa luồng vào trạng thái ngủ chờ tín hiệu đánh thức.' }
     ]
   },
 
@@ -620,10 +900,10 @@ systemctl is-active nginx                    # Trả về gọn 1 chữ: "active
 <br>• <code>start</code> = nổ máy chạy <b>ngay lúc này</b> (nhưng nếu tắt nguồn bật lại máy chủ mà chưa <code>enable</code> thì dịch vụ sẽ nằm im).
 <br>• <code>enable</code> = hẹn tự nổ máy <b>mỗi khi bật nguồn</b> (nhưng nếu không có <code>--now</code> hay <code>start</code> thì lúc này nó vẫn chưa chạy). Muốn cả hai: dùng <code>sudo systemctl enable --now ten_dich_vu</code>!</div>
 
-<h3>3. Kiểm tra Tiến trình (<code>ps</code>, <code>pgrep</code>, <code>kill</code>) & Tài nguyên (<code>df</code>, <code>du</code>, <code>free</code>)</h3>
+<h3>3. Kiểm tra Tiến trình (<code>ps</code>, <code>pgrep</code>, <code>kill</code>) &amp; Tài nguyên (<code>df</code>, <code>du</code>, <code>free</code>)</h3>
 <p>Khi máy chủ bị chậm hoặc báo đầy ổ đĩa, đây là bộ lệnh chẩn đoán tức thì:</p>
 <table>
-<tr><th>Câu lệnh & Tùy chọn</th><th>Ý nghĩa các chữ cái tùy chọn</th><th>Màn hình trả về gì & Cách đọc</th></tr>
+<tr><th>Câu lệnh &amp; Tùy chọn</th><th>Ý nghĩa các chữ cái tùy chọn</th><th>Màn hình trả về gì &amp; Cách đọc</th></tr>
 <tr><td><code>df -h</code></td><td><b>d</b>isk <b>f</b>ree + <b>h</b>uman-readable</td><td>Xem <b>các phân vùng ổ đĩa</b> còn trống bao nhiêu GB, phần trăm đã dùng (<code>Use%</code>). Nếu <code>Use%</code> = <code>100%</code> là đầy ổ đĩa!</td></tr>
 <tr><td><code>du -sh *</code></td><td><b>d</b>isk <b>u</b>sage + <b>s</b>ummary (tổng hợp) + <b>h</b>uman</td><td>Đo xem <b>từng thư mục/file trong chỗ đang đứng</b> chiếm bao nhiêu dung lượng (để tìm thủ phạm gây đầy đĩa).</td></tr>
 <tr><td><code>free -h</code></td><td>RAM <b>free</b> + <b>h</b>uman-readable</td><td>Xem bộ nhớ RAM. <b>Lưu ý:</b> Hãy nhìn cột <b><code>available</code></b> (RAM thực sự sẵn sàng cấp cho ứng dụng mới), đừng hoảng khi thấy cột <code>free</code> nhỏ vì Linux tận dụng RAM rảnh làm bộ đệm <code>buff/cache</code>!</td></tr>
@@ -654,9 +934,9 @@ journalctl -p err -b          # Chỉ lọc các dòng mức độ LỖI (-p err
 </div>
 </details>
 
-<div class="tip"><b>🧭 Bước tiếp theo sau Bài 7:</b>
+<div class="tip"><b>🧭 Bước tiếp theo sau Bài 9 (Hoàn thiện toàn khóa!):</b>
 <br>1. Sang tab <b>2. Terminal gõ thử</b> để chẩn đoán và bật lại dịch vụ <code>nginx</code> đang bị dừng!
-<br>2. Làm <b>8 câu trắc nghiệm</b> ở tab <b>3. Trắc nghiệm</b>, rồi làm <a href="#/practice/cuu-dich-vu">🎯 Thử thách 7: Chẩn đoán & cứu dịch vụ web</a> và đọc <a href="#/reading/dich-vu">👓 Đọc code 4</a>, <a href="#/reading/cron">👓 Đọc code 6</a>.</div>`,
+<br>2. Làm <b>8 câu trắc nghiệm</b> ở tab <b>3. Trắc nghiệm</b>, rồi làm <a href="#/practice/cuu-dich-vu">🎯 Thử thách 7: Chẩn đoán &amp; cứu dịch vụ web</a> và hoàn thành <a href="#/final">🎯 Checklist cuối khóa</a>!</div>`,
     lab: {
       intro: 'Dịch vụ web nginx trong máy mô phỏng đang bị dừng đột ngột! Hãy thực hiện đúng quy trình 4 bước của người quản trị:',
       steps: [
@@ -675,114 +955,6 @@ journalctl -p err -b          # Chỉ lọc các dòng mức độ LỖI (-p err
       { q: 'Lệnh cài đặt gói phần mềm "nginx" trên Rocky Linux / AlmaLinux / CentOS 8+ là gì?', o: ['sudo apt install nginx', 'sudo dnf install nginx', 'sudo pacman -S nginx', 'sudo chmod install nginx'], a: 1, why: 'Các bản phân phối thuộc nhánh Red Hat (CentOS 8+, Rocky, AlmaLinux, Fedora, RHEL) sử dụng trình quản lý gói dnf (hoặc yum).' },
       { q: 'Vì sao khi muốn dừng một tiến trình đang chạy (ví dụ PID 1234), ta nên dùng "kill 1234" trước, và chỉ dùng "kill -9 1234" khi tiến trình bị treo cứng?', o: ['Vì kill 1234 chạy nhanh hơn', 'Vì "kill 1234" (SIGTERM) cho phép chương trình kịp lưu dữ liệu dở dang và đóng kết nối an toàn trước khi tắt, còn "kill -9" (SIGKILL) cưỡng chế ngắt đột ngột dễ gây hỏng dữ liệu đang ghi', 'Vì kill -9 sẽ xóa luôn file cài đặt của chương trình', 'Vì kill 1234 không cần biết số PID'], a: 1, why: 'Tín hiệu mặc định của kill (15 - SIGTERM) là yêu cầu dừng lịch sự để ứng dụng dọn dẹp và lưu trạng thái; chỉ khi ứng dụng treo không phản hồi mới dùng -9 (SIGKILL).' },
       { q: 'Ưu điểm của việc dùng lệnh "pgrep -c nginx" so với "ps aux | grep nginx | wc -l" khi muốn đếm số tiến trình nginx đang chạy là gì?', o: ['pgrep tự động khởi động lại nginx', 'pgrep chỉ tìm đúng tên tiến trình nên không bị đếm nhầm chính dòng lệnh "grep nginx" như khi dùng ps aux | grep', 'pgrep xóa luôn các tiến trình bị trùng', 'Không có sự khác biệt nào'], a: 1, why: 'Khi chạy "ps aux | grep nginx", đôi khi bản thân tiến trình "grep nginx" cũng xuất hiện trong danh sách của ps làm kết quả đếm bị cộng dư 1; còn pgrep tránh được bẫy này.' }
-    ]
-  },
-
-  {
-    id: 'shell-script', title: 'Shell script đầu tiên', minutes: 30, level: 'Trung bình', src: 'Chương 5',
-    summary: 'Biến, tham số, điều kiện if, vòng lặp for an toàn, ghép lệnh && / ||, tìm & nén file với find và tar.',
-    practice: 'tim-nen',
-    body: `
-<h3>1. Shell Script thực chất là gì?</h3>
-<p>Thay vì mỗi ngày phải gõ tay lặp đi lặp lại 10 câu lệnh để tạo thư mục, tìm file, nén sao lưu và ghi log, bạn viết 10 câu lệnh đó vào một tập tin văn bản có đuôi <code>.sh</code> – tập tin đó gọi là <b>Shell Script (Kịch bản dòng lệnh)</b>.</p>
-<pre><code>#!/bin/bash
-# Dòng đầu tiên "#!/bin/bash" gọi là Shebang – báo cho Linux biết phải dùng trình bash để đọc file này.
-# Các dòng bắt đầu bằng dấu # ở dưới chỉ là lời chú thích cho người đọc, máy sẽ bỏ qua.
-
-echo "Xin chào, $(whoami)!"
-echo "Thư mục hiện tại là: $(pwd)"
-echo "Hôm nay là ngày: $(date +%d/%m/%Y)"</code></pre>
-<p><b>Giải thích ký hiệu <code>$(lệnh)</code>:</b> Khi viết <code>$(whoami)</code> bên trong dấu ngoặc kép, Bash sẽ <b>chạy lệnh <code>whoami</code> trước</b>, lấy kết quả (<code>hocvien</code>) rồi thế vào chỗ đó để in ra <code>Xin chào, hocvien!</code>.</p>
-<pre><code># Để chạy một file script, luôn nhớ 2 bước:
-chmod +x hello.sh     # Bước 1: Cấp quyền thực thi (x) cho file (chỉ cần làm 1 lần đầu)
-./hello.sh            # Bước 2: Gõ "./" (nghĩa là chạy file nằm ngay ở thư mục hiện tại)</code></pre>
-
-<h3>2. Biến (Variables) và Tham số dòng lệnh (<code>$1</code>, <code>$#</code>)</h3>
-<pre><code>#!/bin/bash
-# QUY TẮC SỐ 1 CỦA BASH: Khi gán biến, TUYỆT ĐỐI KHÔNG ĐƯỢC CÓ DẤU CÁCH quanh dấu "=" !
-ten="An"                     # ĐÚNG (Nếu viết ten = "An" có dấu cách, Bash sẽ tưởng "ten" là tên câu lệnh và báo lỗi!)
-echo "Xin chào bạn $ten"     # Khi lấy giá trị của biến ra dùng thì thêm dấu $ ở trước tên biến
-
-# Nhận dữ liệu từ bên ngoài truyền vào khi gọi script (ví dụ gọi: ./chao.sh Minh 20):
-#   $0 = tên file script (./chao.sh)
-#   $1 = tham số thứ nhất (Minh)
-#   $2 = tham số thứ hai (20)
-#   $# = tổng số lượng tham số được truyền vào (2)</code></pre>
-
-<h3>3. Câu lệnh điều kiện <code>if ... then ... else ... fi</code></h3>
-<pre><code>#!/bin/bash
-# QUY TẮC SỐ 2: Bên trong ngoặc vuông [ ... ] BẮT BUỘC PHẢI CÓ DẤU CÁCH ở sát mép trong!
-if [ -f "$1" ]; then
-    echo "Đối tượng $1 là một TẬP TIN (file) đang tồn tại"
-elif [ -d "$1" ]; then
-    echo "Đối tượng $1 là một THƯ MỤC (directory) đang tồn tại"
-else
-    echo "Không tìm thấy $1"
-fi</code></pre>
-<table>
-<tr><th>Phép kiểm tra trong <code>[ ... ]</code></th><th>Ý nghĩa dễ nhớ</th><th>Ví dụ</th></tr>
-<tr><td><code>[ -f "$duong_dan" ]</code></td><td>Kiểm tra có phải là <b>F</b>ile thường và tồn tại không</td><td><code>[ -f "baocao.txt" ]</code></td></tr>
-<tr><td><code>[ -d "$duong_dan" ]</code></td><td>Kiểm tra có phải là <b>D</b>irectory (thư mục) không</td><td><code>[ -d "/var/log" ]</code></td></tr>
-<tr><td><code>[ -z "$chuoi" ]</code></td><td>Kiểm tra chuỗi có <b>rỗng</b> (<b>z</b>ero length) không</td><td><code>[ -z "$1" ]</code> (người dùng quên truyền tham số)</td></tr>
-<tr><td><code>[ "$a" -eq "$b" ]</code></td><td>So sánh 2 số bằng nhau (<b>eq</b>ual). Lớn hơn: <code>-gt</code>, nhỏ hơn: <code>-lt</code></td><td><code>[ "$dem" -gt 0 ]</code></td></tr>
-</table>
-
-<h3>4. Ghép chuỗi lệnh với <code>&amp;&amp;</code> và <code>||</code> (Cách AI và lập trình viên hay viết)</h3>
-<p>Mỗi câu lệnh trong Linux khi chạy xong đều ngầm trả về một <b>mã thoát (Exit code)</b>: <b><code>0</code> là Thành công</b>, còn <b>khác 0 (1, 2, 127...) là Thất bại / Có lỗi</b>. Nhờ đó ta có 2 toán tử ghép lệnh cực kỳ lợi hại:</p>
-<ul>
-<li><b><code>Lệnh_A &amp;&amp; Lệnh_B</code>:</b> Chỉ chạy <code>Lệnh_B</code> <b>NẾU <code>Lệnh_A</code> đã chạy THÀNH CÔNG</b> (nếu <code>Lệnh_A</code> lỗi thì dừng ngay, không chạy <code>Lệnh_B</code>!).</li>
-<li><b><code>Lệnh_A || Lệnh_B</code>:</b> Chỉ chạy <code>Lệnh_B</code> <b>NẾU <code>Lệnh_A</code> bị THẤT BẠI</b> (dùng để xử lý lỗi hoặc chạy phương án dự phòng).</li>
-</ul>
-
-<pre><code># Ví dụ 1: Tạo thư mục backup thành công rồi mới nén file vào đó; nếu nén lỗi thì in cảnh báo:
-mkdir -p backup && tar -czf backup/doc.tar.gz Documents || echo "Lỗi khi nén!"
-
-# Ví dụ 2: Vòng lặp for đếm file .txt an toàn (kết hợp || continue):
-for f in *.txt; do
-    [ -f "$f" ] || continue    # Nếu không phải file thật (khi thư mục không có file .txt nào) thì bỏ qua!
-    echo "Đang xử lý file: $f"
-done</code></pre>
-
-<details class="sec-fold" open>
-<summary>📦 5. Tìm kiếm (find) và Đóng gói nén sao lưu (tar)</summary>
-<div class="sec-content">
-<p>Trong các script tự động hóa và sao lưu thực tế, bộ đôi <code>find</code> và <code>tar</code> luôn đi cùng nhau:</p>
-<pre><code># 1. Lệnh find: Tìm file/thư mục xuyên suốt mọi thư mục con
-# Cú pháp: find [thư_mục_bắt_đầu] -name "[mẫu_tên]"
-find . -name "*.txt"              # Tìm mọi file đuôi .txt tính từ thư mục hiện tại (.) trở xuống
-find /etc -name "*.conf"          # Tìm mọi file cấu hình .conf nằm trong /etc
-
-# 2. Lệnh tar: Đóng gói và nén toàn bộ thư mục thành 1 file .tar.gz duy nhất
-# Giải thích 4 chữ cái tùy chọn:
-#   -c (create): tạo gói mới        | -z (gzip): nén dung lượng nhỏ lại bằng chuẩn gzip
-#   -t (list): xem danh sách bên trong | -f (file): chỉ định tên file .tar.gz ngay phía sau
-#   -x (extract): bung / giải nén
-tar -czf backup.tar.gz Documents  # Nén toàn bộ thư mục Documents thành file backup.tar.gz
-tar -tzf backup.tar.gz            # Xem danh sách các file nằm bên trong gói mà không cần giải nén
-tar -xzf backup.tar.gz            # Giải nén gói backup.tar.gz ra lại</code></pre>
-</div>
-</details>
-
-<div class="tip"><b>🧭 Bước tiếp theo sau Bài 8 (Hoàn thiện toàn khóa!):</b>
-<br>1. Sang tab <b>2. Terminal gõ thử</b> để thực hành <code>find</code>, <code>&amp;&amp;</code> và <code>tar -czf/-tzf</code>.
-<br>2. Làm <b>8 câu trắc nghiệm</b> ở tab <b>3. Trắc nghiệm</b>, sau đó chinh phục <a href="#/practice/tim-nen">🎯 Thử thách 6: Tìm kiếm & đóng gói sao lưu</a>, hoàn thành <a href="#/reading">👓 8 bài Phòng đọc code</a> và <a href="#/final">🎯 Checklist cuối khóa</a>!</div>`,
-    lab: {
-      intro: 'Thực hành ghép lệnh điều kiện &&, tìm kiếm đệ quy với find và đóng gói nén bằng tar:',
-      steps: [
-        { cmd: 'find . -name "*.txt"', label: 'Tìm toàn bộ các file .txt từ thư mục hiện tại trở xuống.', check: function (sh, h) { return h.some(function (x) { return /\bfind\b.*-name/.test(x); }); } },
-        { cmd: 'mkdir -p backup && tar -czf backup/doc.tar.gz Documents', label: 'Tạo thư mục backup rồi đóng gói nén Documents thành backup/doc.tar.gz.', check: function (sh) { return sh.exists('/home/hocvien/backup/doc.tar.gz'); } },
-        { cmd: 'tar -tzf backup/doc.tar.gz', label: 'Kiểm tra danh sách các file nằm bên trong file nén vừa tạo.', check: function (sh, h) { return h.some(function (x) { return /\btar\b.*-.*t.*doc\.tar\.gz/.test(x); }); } }
-      ]
-    },
-    quiz: [
-      { q: 'Dòng "#!/bin/bash" đặt ở dòng đầu tiên của một file script được gọi là gì và có tác dụng gì?', o: ['Chỉ là dòng ghi chú trang trí, không có tác dụng gì', 'Gọi là Shebang – chỉ định cho hệ điều hành dùng trình thông dịch /bin/bash để thực thi script đó', 'Dùng để xóa màn hình trước khi chạy script', 'Dùng để cấp quyền root tự động cho script'], a: 1, why: 'Ký hiệu #! ở dòng đầu tiên gọi là Shebang, báo cho hệ điều hành biết trình thông dịch nào (/bin/bash, /usr/bin/python3...) sẽ được gọi để chạy file.' },
-      { q: 'Trong Bash script, cách gán giá trị cho biến nào dưới đây là ĐÚNG cú pháp?', o: ['ten = "An" (có dấu cách quanh dấu =)', 'ten="An" (viết liền, KHÔNG có dấu cách quanh dấu =)', '$ten="An"', 'set ten = "An"'], a: 1, why: 'Trong Bash, phép gán biến bắt buộc không được có khoảng trắng xung quanh dấu "=". Nếu viết "ten = An", Bash sẽ hiểu "ten" là tên một câu lệnh cần chạy và báo lỗi command not found.' },
-      { q: 'Khi người dùng chạy lệnh "./deploy.sh production 8080", bên trong file deploy.sh thì biến "$1" và "$#" mang giá trị gì?', o: ['$1 là "./deploy.sh", $# là 1', '$1 là "production" (tham số thứ nhất), $# là 2 (tổng số tham số truyền vào)', '$1 là "8080", $# là 8080', '$1 là toàn bộ dòng lệnh, $# là 0'], a: 1, why: '$0 là tên script (./deploy.sh), $1 là tham số thứ nhất (production), $2 là tham số thứ hai (8080), và $# là tổng số lượng tham số (2).' },
-      { q: 'Sau khi tạo mới một file script tên là "backup.sh", bạn phải chạy lệnh gì trước thì mới thực thi được bằng "./backup.sh"?', o: ['chmod +x backup.sh (hoặc chmod u+x / chmod 755) để cấp quyền thực thi', 'mv backup.sh backup.exe', 'cat backup.sh', 'Không cần làm gì, file mới tạo luôn tự chạy được'], a: 0, why: 'Mặc định tập tin văn bản mới tạo chỉ có quyền đọc/ghi (644, rw-r--r--), chưa có quyền thực thi (x); cần chạy chmod +x trước.' },
-      { q: 'Trong câu lệnh ghép "mkdir backup && tar -czf backup/data.tar.gz data", toán tử "&&" hoạt động như thế nào?', o: ['Chạy cả hai lệnh cùng một lúc bất kể đúng sai', 'Chỉ chạy lệnh tar ở vế sau NẾU lệnh mkdir ở vế trước đã chạy THÀNH CÔNG (mã thoát bằng 0)', 'Chỉ chạy lệnh tar nếu lệnh mkdir bị lỗi', 'Gửi văn bản của lệnh mkdir sang lệnh tar'], a: 1, why: 'Toán tử && (AND logic) đảm bảo lệnh phía sau chỉ được thực thi khi lệnh phía trước hoàn thành mà không gặp lỗi.' },
-      { q: 'Trong vòng lặp "for f in *.txt; do [ -f "$f" ] || continue; ... done", dòng "[ -f \"$f\" ] || continue" giúp phòng tránh lỗi gì?', o: ['Tránh việc ổ cứng bị đầy', 'Tránh lỗi khi thư mục không có file .txt nào (lúc đó *.txt giữ nguyên thành chuỗi "*.txt" không phải file thật, nên cần kiểm tra -f và bỏ qua bằng continue)', 'Tránh xóa nhầm thư mục gốc /', 'Giúp vòng lặp chạy nhanh gấp đôi'], a: 1, why: 'Trong Bash mặc định, nếu không có file nào khớp với *.txt, biến f sẽ nhận chuỗi nguyên văn "*.txt". Kiểm tra [ -f "$f" ] || continue đảm bảo chỉ xử lý khi đó là file tồn tại thật.' },
-      { q: 'Trong lệnh đóng gói nén "tar -czf sao-luu.tar.gz du-an", ba tùy chọn "-c", "-z", "-f" lần lượt có nghĩa là gì?', o: ['copy, zip, force', 'create (tạo gói mới), gzip (nén bằng thuật toán gzip), file (chỉ định tên file nén đầu ra)', 'check, zero, find', 'clear, zone, format'], a: 1, why: '-c = create (tạo gói), -z = nén gzip (.gz), -f = tên tập tin gói đích. Còn khi muốn xem danh sách bên trong dùng -tzf, giải nén dùng -xzf.' },
-      { q: 'Lệnh nào tìm tất cả các tập tin có đuôi ".conf" nằm trong thư mục "du-an" và các thư mục con của nó?', o: ['grep "*.conf" du-an', 'find du-an -name "*.conf"', 'ls -a du-an/*.conf', 'tar -tzf du-an "*.conf"'], a: 1, why: 'Lệnh find tìm kiếm đệ quy qua toàn bộ cây thư mục con của "du-an" và lọc những mục có tên khớp với mẫu -name "*.conf".' }
     ]
   }
 ];

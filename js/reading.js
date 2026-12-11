@@ -104,6 +104,18 @@ window.READING = [
       ['ls -lh ~/backup/du-an.tar.gz', 'Kiểm tra lại file nén vừa tạo với kích thước dễ đọc (-h: KB, MB).']
     ],
     q: { q: 'Trong lệnh "tar -czf backup.tar.gz thu-muc/", chữ "-c", "-z", "-f" lần lượt có nghĩa là gì?', o: ['Copy – Zip – Folder', 'Create (tạo gói) – gzip (nén) – File (chỉ định tên file)', 'Check – Zero – Force', 'Cut – Zoom – Find'], a: 1, why: '-c tạo archive mới, -z nén bằng gzip (.tar.gz), -f chỉ định tên file archive.' }
+  },
+  {
+    id: 'c-mutex', title: 'Script 9 – Chương trình C đa tuyến & Mutex (<pthread.h>)', level: 'Thực tế', lesson: 'lap-trinh-c',
+    what: 'Đọc hiểu cách tạo 2 luồng (Thread) tăng biến đếm dùng chung an toàn không bị Race Condition bằng pthread_mutex_t.',
+    code: 'pthread_mutex_t khoa = PTHREAD_MUTEX_INITIALIZER;\nvoid *tang(void *arg) {\n    pthread_mutex_lock(&khoa);\n    dem++;\n    pthread_mutex_unlock(&khoa);\n    return NULL;\n}\n// Trong main(): pthread_create(&t1, NULL, tang, NULL); pthread_join(t1, NULL);',
+    steps: [
+      ['pthread_mutex_t khoa = PTHREAD_MUTEX_INITIALIZER;', 'Khởi tạo khóa Mutex tĩnh ngay khi khai báo để bảo vệ vùng găng (Critical Section).'],
+      ['pthread_mutex_lock(&khoa); ... pthread_mutex_unlock(&khoa);', 'Chỉ 1 tuyến được giữ khóa đi qua dem++; các tuyến khác phải chờ mở khóa — loại bỏ Race Condition.'],
+      ['pthread_create(&t1, NULL, tang, NULL);', 'Tạo luồng mới chạy hàm tang() (chữ ký hàm thread trong C luôn là void *fn(void *arg)).'],
+      ['pthread_join(t1, NULL);', 'Bắt hàm main() đợi luồng t1 hoàn tất trước khi in tổng hoặc return 0; thoát tiến trình.']
+    ],
+    q: { q: 'Khi biên dịch đoạn mã dùng pthread_create trên Linux, cần thêm cờ nào vào lệnh gcc và vì sao cần pthread_join()?', o: ['Không cần cờ gì; pthread_join để xóa luồng trước khi chạy', 'Thêm -pthread khi link; pthread_join() giúp main() chờ luồng con chạy xong trước khi thoát', 'Thêm -E; pthread_join để khóa mutex', 'Thêm -S; pthread_join để tắt tiến trình'], a: 1, why: 'Nếu thiếu -pthread trình liên kết báo undefined reference to pthread_create; nếu thiếu pthread_join() hàm main có thể thoát sớm làm chết các luồng con.' }
   }
 ];
 
